@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import {
-  BadgeCheck,
+  UserRound,
   ChevronsUpDown,
   LogOut,
 } from '@lucide/vue'
@@ -89,7 +89,7 @@ const initial = computed(() => Array.from((props.user.name.trim() || props.user.
           @select="emit('accountSelect')"
         >
           <NuxtLink to="/account">
-            <BadgeCheck aria-hidden="true" />
+            <UserRound aria-hidden="true" />
             {{ $t('navigation.account') }}
           </NuxtLink>
         </DropdownMenuItem>

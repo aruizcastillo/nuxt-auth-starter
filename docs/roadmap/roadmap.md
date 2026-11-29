@@ -39,17 +39,7 @@ Deliver localized, accessible authentication/account screens with meaningful beh
 
 ### 3. Application shell and account management
 
-#### 3.1. Application layout and sidebar
-
-- [ ] Use the official shadcn-vue Sidebar 07 block as the reference application shell.
-- [ ] Implement `app/layouts/application.vue` using `SidebarProvider`, `AppSidebar` and `SidebarInset`.
-- [ ] Keep public and authentication pages independent of the application layout.
-- [ ] Select the application layout explicitly from protected pages, preserving their existing authorization middleware.
-- [ ] Remove demo metadata, placeholder content, teams, projects and non-functional navigation.
-- [ ] Use `NuxtLink` for application navigation.
-- [ ] Preserve icon-collapse behavior, mobile navigation and sidebar state across reloads, with SSR-compatible initialization.
-- [ ] Maintain the public entry point to `/account` from `AppHeader.vue`.
-- [ ] Verify responsive behavior, hydration, keyboard interaction, focus management and localization.
+The [application layout](../authentication.md#application-layout) provides the sidebar used by the following steps.
 
 #### 3.2. Session-aware user menu
 

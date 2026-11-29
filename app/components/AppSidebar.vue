@@ -1,178 +1,78 @@
 <script setup lang="ts">
 import type { SidebarProps } from '@/components/ui/sidebar'
-
-import {
-  AudioWaveform,
-  BookOpen,
-  Bot,
-  Command,
-  Frame,
-  GalleryVerticalEnd,
-  Map,
-  PieChart,
-  Settings2,
-  SquareTerminal,
-} from '@lucide/vue'
-import NavMain from '@/components/NavMain.vue'
-import NavProjects from '@/components/NavProjects.vue'
-import NavUser from '@/components/NavUser.vue'
-import TeamSwitcher from '@/components/TeamSwitcher.vue'
-
+import { UserRound } from '@lucide/vue'
 import {
   Sidebar,
   SidebarContent,
-  SidebarFooter,
+  SidebarGroup,
+  SidebarGroupContent,
   SidebarHeader,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
   SidebarRail,
+  useSidebar,
 } from '@/components/ui/sidebar'
 
 const props = withDefaults(defineProps<SidebarProps>(), {
   collapsible: 'icon',
 })
 
-// This is sample data.
-const data = {
-  user: {
-    name: 'shadcn',
-    email: 'm@example.com',
-    avatar: '/avatars/shadcn.jpg',
-  },
-  teams: [
-    {
-      name: 'Acme Inc',
-      logo: GalleryVerticalEnd,
-      plan: 'Enterprise',
-    },
-    {
-      name: 'Acme Corp.',
-      logo: AudioWaveform,
-      plan: 'Startup',
-    },
-    {
-      name: 'Evil Corp.',
-      logo: Command,
-      plan: 'Free',
-    },
-  ],
-  navMain: [
-    {
-      title: 'Playground',
-      url: '#',
-      icon: SquareTerminal,
-      isActive: true,
-      items: [
-        {
-          title: 'History',
-          url: '#',
-        },
-        {
-          title: 'Starred',
-          url: '#',
-        },
-        {
-          title: 'Settings',
-          url: '#',
-        },
-      ],
-    },
-    {
-      title: 'Models',
-      url: '#',
-      icon: Bot,
-      items: [
-        {
-          title: 'Genesis',
-          url: '#',
-        },
-        {
-          title: 'Explorer',
-          url: '#',
-        },
-        {
-          title: 'Quantum',
-          url: '#',
-        },
-      ],
-    },
-    {
-      title: 'Documentation',
-      url: '#',
-      icon: BookOpen,
-      items: [
-        {
-          title: 'Introduction',
-          url: '#',
-        },
-        {
-          title: 'Get Started',
-          url: '#',
-        },
-        {
-          title: 'Tutorials',
-          url: '#',
-        },
-        {
-          title: 'Changelog',
-          url: '#',
-        },
-      ],
-    },
-    {
-      title: 'Settings',
-      url: '#',
-      icon: Settings2,
-      items: [
-        {
-          title: 'General',
-          url: '#',
-        },
-        {
-          title: 'Team',
-          url: '#',
-        },
-        {
-          title: 'Billing',
-          url: '#',
-        },
-        {
-          title: 'Limits',
-          url: '#',
-        },
-      ],
-    },
-  ],
-  projects: [
-    {
-      name: 'Design Engineering',
-      url: '#',
-      icon: Frame,
-    },
-    {
-      name: 'Sales & Marketing',
-      url: '#',
-      icon: PieChart,
-    },
-    {
-      name: 'Travel',
-      url: '#',
-      icon: Map,
-    },
-  ],
-}
+const route = useRoute()
+const { isMobile, setOpenMobile } = useSidebar()
 </script>
 
 <template>
-  <Sidebar v-bind="props">
+  <Sidebar
+    v-bind="props"
+    :mobile-title="$t('navigation.main')"
+    :mobile-description="$t('navigation.sidebarDescription')"
+    :mobile-close-label="$t('navigation.closeSidebar')"
+  >
     <SidebarHeader>
-      <TeamSwitcher :teams="data.teams" />
+      <div class="flex h-8 min-w-0 items-center gap-2 px-1">
+        <AppLogo
+          class="h-auto w-6 shrink-0"
+          aria-hidden="true"
+        />
+        <span class="truncate text-sm font-semibold group-data-[collapsible=icon]:sr-only">
+          {{ $t('app.name') }}
+        </span>
+      </div>
     </SidebarHeader>
+
     <SidebarContent>
-      <NavMain :items="data.navMain" />
-      <NavProjects :projects="data.projects" />
+      <nav :aria-label="$t('navigation.main')">
+        <SidebarGroup>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  as-child
+                  :is-active="route.name === 'account'"
+                  :tooltip="isMobile ? undefined : $t('navigation.account')"
+                >
+                  <NuxtLink
+                    to="/account"
+                    :aria-label="$t('navigation.account')"
+                    @click="setOpenMobile(false)"
+                  >
+                    <UserRound aria-hidden="true" />
+                    <span class="group-data-[collapsible=icon]:hidden">
+                      {{ $t('navigation.account') }}
+                    </span>
+                  </NuxtLink>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+      </nav>
     </SidebarContent>
-    <SidebarFooter>
-      <NavUser :user="data.user" />
-    </SidebarFooter>
-    <SidebarRail />
+    <SidebarRail
+      v-if="!isMobile"
+      :aria-label="$t('navigation.toggleSidebar')"
+      :title="$t('navigation.toggleSidebar')"
+    />
   </Sidebar>
 </template>

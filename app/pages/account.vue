@@ -2,7 +2,10 @@
 import { safeRedirect } from '#shared/utils/safe-redirect'
 import { authClient } from '~/lib/auth-client'
 
-definePageMeta({ middleware: 'auth' })
+definePageMeta({
+  layout: 'application',
+  middleware: 'auth',
+})
 
 const nuxtApp = useNuxtApp()
 const route = useRoute()

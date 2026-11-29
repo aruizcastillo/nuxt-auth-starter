@@ -1,42 +1,40 @@
 <script setup lang="ts">
-import type { HTMLAttributes, Ref } from 'vue'
-import { defaultDocument, useEventListener, useMediaQuery, useVModel } from '@vueuse/core'
+import type { HTMLAttributes } from 'vue'
+import { useEventListener, useMediaQuery } from '@vueuse/core'
 import { cn } from 'cn'
 import { TooltipProvider } from 'reka-ui'
-import { computed, ref } from 'vue'
-import { provideSidebarContext, SIDEBAR_COOKIE_MAX_AGE, SIDEBAR_COOKIE_NAME, SIDEBAR_KEYBOARD_SHORTCUT, SIDEBAR_MOBILE_BREAKPOINT, SIDEBAR_WIDTH, SIDEBAR_WIDTH_ICON } from './utils'
+import { computed, ref, watch } from 'vue'
+import { provideSidebarContext, SIDEBAR_KEYBOARD_SHORTCUT, SIDEBAR_WIDTH, SIDEBAR_WIDTH_ICON } from './utils'
 
 const props = withDefaults(defineProps<{
   defaultOpen?: boolean
-  open?: boolean
   class?: HTMLAttributes['class']
 }>(), {
-  defaultOpen: !defaultDocument?.cookie.includes(`${SIDEBAR_COOKIE_NAME}=false`),
-  open: undefined,
+  defaultOpen: true,
 })
 
-const emits = defineEmits<{
-  'update:open': [open: boolean]
-}>()
-
-const isMobile = useMediaQuery(`(max-width: ${SIDEBAR_MOBILE_BREAKPOINT - 1}px)`)
+// Tailwind's md breakpoint. Use the desktop branch on the server and during hydration.
+const isDesktop = useMediaQuery('(min-width: 48rem)', { ssrWidth: 768 })
+const isMobile = computed(() => !isDesktop.value)
 const openMobile = ref(false)
 
-const open = useVModel(props, 'open', emits, {
-  defaultValue: props.defaultOpen ?? false,
-  passive: (props.open === undefined) as false,
-}) as Ref<boolean>
+const openModel = defineModel<boolean | undefined>('open', { default: undefined })
+const open = computed({
+  get: () => openModel.value ?? props.defaultOpen,
+  set: (value) => { openModel.value = value },
+})
 
 function setOpen(value: boolean) {
-  open.value = value // emits('update:open', value)
-
-  // This sets the cookie to keep the sidebar state.
-  document.cookie = `${SIDEBAR_COOKIE_NAME}=${open.value}; path=/; max-age=${SIDEBAR_COOKIE_MAX_AGE}`
+  open.value = value
 }
 
 function setOpenMobile(value: boolean) {
   openMobile.value = value
 }
+
+watch(isDesktop, (desktop) => {
+  if (desktop) setOpenMobile(false)
+})
 
 // Helper to toggle the sidebar.
 function toggleSidebar() {

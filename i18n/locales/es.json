@@ -6,7 +6,14 @@
     "description": "Una plantilla de Nuxt con autenticación preconfigurada."
   },
   "home": { "greeting": "¡Hola, Nuxt!" },
-  "navigation": { "main": "Navegación principal", "home": "Inicio" },
+  "navigation": {
+    "main": "Navegación principal",
+    "home": "Inicio",
+    "account": "Cuenta",
+    "toggleSidebar": "Mostrar u ocultar la barra lateral",
+    "closeSidebar": "Cerrar navegación",
+    "sidebarDescription": "Navega por el área privada."
+  },
   "common": {
     "language": "Idioma",
     "theme": "Tema",

@@ -27,13 +27,9 @@ const { t } = useI18n()
             size="sm"
             as-child
           >
-            <a
-              href="https://example.com"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              example.com!
-            </a>
+            <NuxtLink to="/account">
+              {{ t('navigation.account') }}
+            </NuxtLink>
           </UiButton>
         </div>
       </div>

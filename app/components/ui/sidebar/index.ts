@@ -7,6 +7,9 @@ export interface SidebarProps {
   variant?: 'sidebar' | 'floating' | 'inset'
   collapsible?: 'offcanvas' | 'icon' | 'none'
   class?: HTMLAttributes['class']
+  mobileTitle?: string
+  mobileDescription?: string
+  mobileCloseLabel?: string
 }
 
 export { default as Sidebar } from './Sidebar.vue'

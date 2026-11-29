@@ -187,11 +187,12 @@ describe('mounted Better Auth server', () => {
       headers: { cookie, accept: 'text/html' },
     })
 
-    const [firstPage, secondPage, guest, guestSignIn] = await Promise.all([
+    const [firstPage, secondPage, guest, guestSignIn, homePage] = await Promise.all([
       page('/account', firstCookie),
-      page('/account', secondCookie),
+      page('/account', `${secondCookie}; sidebar_state=false`),
       page('/account?tab=profile', ''),
       page('/sign-in', ''),
+      page('/', ''),
     ])
     for (const [response, current, other] of [[firstPage, first, second], [secondPage, second, first]] as const) {
       expect(response.status).toBe(200)
@@ -200,6 +201,9 @@ describe('mounted Better Auth server', () => {
       expect(html.includes(current.email)).toBe(true)
       expect(html.includes(other.email)).toBe(false)
       expect(html.includes(nativeSession.session.token)).toBe(false)
+      const sidebarState = current === first ? 'expanded' : 'collapsed'
+      expect(html).toContain('data-slot="sidebar-wrapper"')
+      expect(html).toContain(`data-slot="sidebar" data-state="${sidebarState}"`)
     }
 
     expect(guest.status).toBe(302)
@@ -211,6 +215,11 @@ describe('mounted Better Auth server', () => {
     expect(guestSignIn.headers.get('cache-control')).toBe('private, no-store')
     const guestHTML = await guestSignIn.text()
     expect(people.some(person => guestHTML.includes(person.email))).toBe(false)
+    expect(guestHTML).not.toContain('data-slot="sidebar-wrapper"')
+    expect(homePage.status).toBe(200)
+    const homeHTML = await homePage.text()
+    expect(homeHTML).toContain('href="/account"')
+    expect(homeHTML).not.toContain('data-slot="sidebar-wrapper"')
 
     for (const [path, redirectTo] of [
       ['/sign-in?redirect=/', '/'],

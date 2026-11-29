@@ -15,6 +15,8 @@ const props = withDefaults(defineProps<SidebarProps>(), {
   side: 'left',
   variant: 'sidebar',
   collapsible: 'offcanvas',
+  mobileTitle: 'Sidebar',
+  mobileDescription: 'Displays the mobile sidebar.',
 })
 
 const { isMobile, state, openMobile, setOpenMobile } = useSidebar()
@@ -41,16 +43,17 @@ const { isMobile, state, openMobile, setOpenMobile } = useSidebar()
       data-slot="sidebar"
       data-mobile="true"
       :side="side"
-      class="bg-sidebar text-sidebar-foreground w-(--sidebar-width) p-0 [&>button]:hidden"
+      :close-label="mobileCloseLabel"
+      class="bg-sidebar text-sidebar-foreground w-(--sidebar-width) max-w-full p-0"
       :style="{
         '--sidebar-width': SIDEBAR_WIDTH_MOBILE,
       }"
     >
       <SheetHeader class="sr-only">
-        <SheetTitle>Sidebar</SheetTitle>
-        <SheetDescription>Displays the mobile sidebar.</SheetDescription>
+        <SheetTitle>{{ mobileTitle }}</SheetTitle>
+        <SheetDescription>{{ mobileDescription }}</SheetDescription>
       </SheetHeader>
-      <div class="flex h-full w-full flex-col">
+      <div class="flex h-full w-full flex-col pt-10">
         <slot />
       </div>
     </SheetContent>

@@ -6,7 +6,14 @@
     "description": "A Nuxt starter with preconfigured authentication."
   },
   "home": { "greeting": "Hello Nuxt!" },
-  "navigation": { "main": "Main navigation", "home": "Home" },
+  "navigation": {
+    "main": "Main navigation",
+    "home": "Home",
+    "account": "Account",
+    "toggleSidebar": "Toggle sidebar",
+    "closeSidebar": "Close navigation",
+    "sidebarDescription": "Navigate the signed-in area."
+  },
   "common": {
     "language": "Language",
     "theme": "Theme",

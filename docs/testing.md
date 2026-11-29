@@ -22,6 +22,8 @@ Use the [README command table](../README.md#development-commands) for lint, type
 
 `pnpm test:run --project nuxt` mounts the auth pages and forms with real field components, validation and localization. Mutation responses are mocked at the native auth client boundary. Cases cover field errors and focus, password bounds and whitespace, transitions to verification, one-time email prefill, generic email acknowledgements, duplicate submits, the HTTP 429 retry interval, password confirmation and token removal after reset.
 
+The same project exercises the user menu outside the sidebar, its localized actions and initials, the shared account request and retry, and the layout's sign-out states.
+
 ## Email transport coverage
 
 `test/unit/resend.test.ts` exercises the isolated Resend sender with an injected fetch function and native `Response` objects. It covers acceptance and payload shape, configurable sender, malformed JSON and success schemas, key/permission errors, sender rejection, HTTP 429, provider failures, network errors, sanitized exceptions and absence of automatic retries/logging. Two tests exercise the real ten-second abort deadline while waiting for headers or consuming a stalled body. No emails are sent and no Resend credentials or database are needed for these tests. Run `pnpm test:run --project unit`.
@@ -38,7 +40,7 @@ The key Node lifecycle test blocks the transport, receives signup/resend HTTP ac
 
 The mounted `/api/account` tests cover guest, expired and revoked sessions, forged headers, exact user projection, invalid queries and private cache headers. The verification-policy regression uses a real unverified session created with a test-specific Better Auth configuration. A unit check covers lookup-error propagation.
 
-The SSR tests request the account page for two independent users and a guest concurrently, with a Vercel-style inferred URL present. They check private cache headers, session-token exclusion from the HTML, redirects and access to public verification and recovery routes. They also check the public Account link, default layout isolation and expanded and collapsed sidebar rendering per request. Unit tests cover the shared redirect policy.
+The SSR tests request the account page for two independent users and a guest concurrently, with a Vercel-style inferred URL present. They check private cache headers, session-token exclusion from the HTML, redirects and access to public verification and recovery routes. They also check the public Account link, default layout isolation and the correct user menu in expanded and collapsed sidebars. Unit tests cover the shared redirect policy.
 
 The separate development fixture boots real Nuxt without either provider setting. It registers an account, checks that sign-in is blocked before verification, then completes verification and password reset through the native links printed to the server's terminal. The e2e project runs files sequentially because development startup regenerates root `.nuxt` types while the production fixture compiles against them. Run the suite in a checkout without an active Nuxt development server so the fixture can acquire the project lock.
 

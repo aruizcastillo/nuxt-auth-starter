@@ -53,7 +53,7 @@ const { isMobile, state, openMobile, setOpenMobile } = useSidebar()
         <SheetTitle>{{ mobileTitle }}</SheetTitle>
         <SheetDescription>{{ mobileDescription }}</SheetDescription>
       </SheetHeader>
-      <div class="flex h-full w-full flex-col pt-10">
+      <div class="flex h-full w-full flex-col">
         <slot />
       </div>
     </SheetContent>

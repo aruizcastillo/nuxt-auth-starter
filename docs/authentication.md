@@ -43,19 +43,21 @@ Use `z.literal(0)` to validate `event.url.searchParams.size`. Nuxt 4.6.1's parse
 
 ### Session-aware navigation
 
-The same-origin Vue client uses Better Auth's [`useSession(useFetch)` integration](https://better-auth.com/docs/integrations/nuxt#use-the-session). Better Auth 1.7.27 resolves the session path relative to the app when `baseURL` is inferred. Nuxt forwards the incoming request on SSR and reuses the navigation result during hydration. The fetch keeps Better Auth's signal, uses an explicit Nuxt key for invalidation and serializes only whether a session resolved. The account page fetches its display data separately through `/api/account`.
+The same-origin Vue client uses Better Auth's [`useSession(useFetch)` integration](https://better-auth.com/docs/integrations/nuxt#use-the-session). Better Auth 1.7.27 resolves the session path relative to the app when `baseURL` is inferred. Nuxt forwards the incoming request on SSR and reuses the navigation result during hydration. The fetch keeps Better Auth's signal, uses an explicit Nuxt key for invalidation and serializes only whether a session resolved.
 
 The `auth` middleware protects `/account`. The `guest` middleware redirects authenticated users away from `/sign-in` and `/register`. Both set private, no-store headers on server-rendered responses and redirects. A session lookup failure surfaces a retryable error. Verification and password recovery pages remain reachable regardless of session state.
 
 The optional `redirect` query accepts a single local destination. `safeRedirect()` allows `/` and `/account`, preserves valid query strings and fragments, and otherwise defaults to `/account`. The links between the credential screens preserve the validated destination.
 
-The account view subscribes to Better Auth's native Vue session observer in the browser. This activates the library's focus and cross-tab listeners. An observed revocation or an account `401` clears the account and navigation data before returning to sign-in, where the native session check resolves current access. Successful native sign-out also clears the view. An error returned to the browser leaves the current account view available for a retry. Better Auth can clear the browser cookie after logging a database deletion failure, so verify database revocation by testing the previous session against the protected endpoint.
+The application layout subscribes to Better Auth's native Vue session observer in the browser. This activates the library's focus and cross-tab listeners. An observed revocation or an account `401` clears the account and navigation data before returning to sign-in, where the native session check resolves current access. Successful native sign-out also clears the view. An error returned to the browser leaves the current account view available for a retry. Better Auth can clear the browser cookie after logging a database deletion failure, so verify database revocation by testing the previous session against the protected endpoint.
 
 ### Application layout
 
 The public header links to `/account`, where the existing `auth` middleware resolves access. The account page selects Nuxt's `application` layout and its [Sidebar 07 navigation](https://www.shadcn-vue.com/blocks/sidebar#sidebar-07). Public and authentication pages use the default layout.
 
-On desktop, the sidebar collapses to icons. The layout reads the seven-day `sidebar_state` preference during SSR and updates it when the sidebar is toggled. On mobile, the sidebar opens as a modal. It starts closed on each visit and closes when Account is selected or the viewport switches to desktop.
+The layout loads `/api/account` through `useCurrentAccount()`. The account page uses the same Nuxt key to share its data, error and retry operation. The sidebar footer shows the user's name, email and one initial, using the email when the name is blank. The menu links to Account and delegates sign-out to the layout.
+
+On desktop, the sidebar collapses to icons and keeps the user's initial visible. The layout reads the seven-day `sidebar_state` preference during SSR and updates it when the sidebar is toggled. On mobile, the sidebar opens as a modal. It starts closed on each visit and closes when Account or Sign out is selected or the viewport switches to desktop.
 
 ### Credential screens
 

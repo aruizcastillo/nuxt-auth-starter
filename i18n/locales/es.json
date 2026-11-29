@@ -10,6 +10,7 @@
     "main": "Navegación principal",
     "home": "Inicio",
     "account": "Cuenta",
+    "userMenu": "Menú de usuario de {user}",
     "toggleSidebar": "Mostrar u ocultar la barra lateral",
     "closeSidebar": "Cerrar navegación",
     "sidebarDescription": "Navega por el área privada."

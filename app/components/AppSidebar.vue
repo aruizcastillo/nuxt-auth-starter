@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import type { SidebarProps } from '@/components/ui/sidebar'
 import { UserRound } from '@lucide/vue'
+import { reactiveOmit } from '@vueuse/core'
 import {
   Sidebar,
   SidebarContent,
+  SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
   SidebarHeader,
@@ -14,22 +16,32 @@ import {
   useSidebar,
 } from '@/components/ui/sidebar'
 
-const props = withDefaults(defineProps<SidebarProps>(), {
+const props = withDefaults(defineProps<SidebarProps & {
+  user?: { name: string, email: string }
+  signingOut?: boolean
+}>(), {
   collapsible: 'icon',
 })
 
+const emit = defineEmits<{ signOut: [] }>()
+const sidebarProps = reactiveOmit(props, 'user', 'signingOut')
 const route = useRoute()
 const { isMobile, setOpenMobile } = useSidebar()
+
+function signOut() {
+  setOpenMobile(false)
+  emit('signOut')
+}
 </script>
 
 <template>
   <Sidebar
-    v-bind="props"
+    v-bind="sidebarProps"
     :mobile-title="$t('navigation.main')"
     :mobile-description="$t('navigation.sidebarDescription')"
     :mobile-close-label="$t('navigation.closeSidebar')"
   >
-    <SidebarHeader>
+    <SidebarHeader :class="{ 'pr-12': isMobile }">
       <div class="flex h-8 min-w-0 items-center gap-2 px-1">
         <AppLogo
           class="h-auto w-6 shrink-0"
@@ -69,6 +81,19 @@ const { isMobile, setOpenMobile } = useSidebar()
         </SidebarGroup>
       </nav>
     </SidebarContent>
+    <SidebarFooter v-if="user">
+      <SidebarMenu>
+        <SidebarMenuItem>
+          <UserMenu
+            :user="user"
+            :side="isMobile ? 'bottom' : 'right'"
+            :signing-out="signingOut"
+            @account-select="setOpenMobile(false)"
+            @sign-out="signOut"
+          />
+        </SidebarMenuItem>
+      </SidebarMenu>
+    </SidebarFooter>
     <SidebarRail
       v-if="!isMobile"
       :aria-label="$t('navigation.toggleSidebar')"

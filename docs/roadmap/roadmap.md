@@ -41,17 +41,6 @@ Deliver localized, accessible authentication/account screens with meaningful beh
 
 The [application layout](../authentication.md#application-layout) provides the sidebar used by the following steps.
 
-#### 3.2. Session-aware user menu
-
-- [ ] Adapt the Sidebar 07 `NavUser.vue` pattern into a reusable `UserMenu.vue`.
-- [ ] Integrate the user menu into `SidebarFooter`.
-- [ ] Display the authenticated user's name, email and avatar initials.
-- [ ] Provide account navigation and sign-out actions.
-- [ ] Consume the existing Phase 5 session contract without introducing a parallel authentication store or duplicate session state.
-- [ ] Pass user data and actions through explicit component interfaces, keeping presentation independent of session retrieval and authentication endpoints.
-- [ ] Preserve SSR and hydration consistency without displaying placeholder identities or treating session retrieval failures as anonymous sessions.
-- [ ] Keep the user menu reusable outside the sidebar.
-
 #### 3.3. Protected account screen and profile editing
 
 - [ ] Complete `/account` using the application layout and existing authorization middleware.

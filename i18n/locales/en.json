@@ -10,6 +10,7 @@
     "main": "Main navigation",
     "home": "Home",
     "account": "Account",
+    "userMenu": "User menu for {user}",
     "toggleSidebar": "Toggle sidebar",
     "closeSidebar": "Close navigation",
     "sidebarDescription": "Navigate the signed-in area."

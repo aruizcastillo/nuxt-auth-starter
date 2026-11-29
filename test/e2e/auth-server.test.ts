@@ -177,7 +177,10 @@ describe('mounted Better Auth server', () => {
   })
 
   it('renders isolated SSR account pages and applies the route redirects', async () => {
-    const people = [fixtures.credentials(), fixtures.credentials()] as const
+    const people = [
+      { ...fixtures.credentials(), name: 'Ágata SSR' },
+      { ...fixtures.credentials(), name: 'Bruno SSR' },
+    ] as const
     const [first, second] = people
     const firstCookie = sessionCookie(await verifiedSignUp(first))
     const secondCookie = sessionCookie(await verifiedSignUp(second))
@@ -204,6 +207,12 @@ describe('mounted Better Auth server', () => {
       const sidebarState = current === first ? 'expanded' : 'collapsed'
       expect(html).toContain('data-slot="sidebar-wrapper"')
       expect(html).toContain(`data-slot="sidebar" data-state="${sidebarState}"`)
+      const footer = html.split('data-slot="sidebar-footer"')[1]?.split('</ul>')[0]
+      expect(footer).toContain(`aria-label="User menu for ${current.name}"`)
+      expect(footer).toContain(current.email)
+      const initial = footer?.replace(/<!--.*?-->/g, '').match(/data-slot="avatar-fallback"[^>]*>([^<]*)<\/span>/)?.[1]
+      expect(initial?.trim()).toBe(current.name[0])
+      expect(footer).not.toContain(other.name)
     }
 
     expect(guest.status).toBe(302)
@@ -220,6 +229,7 @@ describe('mounted Better Auth server', () => {
     const homeHTML = await homePage.text()
     expect(homeHTML).toContain('href="/account"')
     expect(homeHTML).not.toContain('data-slot="sidebar-wrapper"')
+    expect(people.some(person => homeHTML.includes(person.email))).toBe(false)
 
     for (const [path, redirectTo] of [
       ['/sign-in?redirect=/', '/'],

@@ -101,6 +101,20 @@ Deliver localized, accessible authentication/account screens with meaningful beh
 - [ ] Provide associated labels/descriptions/errors, accessible submit status, visible focus and first-invalid-field focus. Inline errors remain usable without toasts; preserve primitive keyboard/focus behavior.
 - [ ] Verify keyboard submission and tab order, menu dismissal and focus return, autofill and password managers, and narrow viewports in each configured locale. Fix discovered usability and accessibility failures.
 
+### 7. Handle repeated registration attempts.
+
+- [ ] Preserve Better Auth's native email/password registration flow and mandatory email verification.
+- [ ] Handle registration attempts according to the existing account state:
+  - New email: create the account and send the verification email.
+  - Existing unverified email: resend the verification email.
+  - Existing verified email: send an account-exists notification with links to sign in and recover the password.
+- [ ] Use Better Auth's native `onExistingUserSignUp` callback and supported verification mechanisms.
+- [ ] Preserve existing user data, credentials and verification status. Repeated registration must not overwrite credentials, create duplicate accounts or automatically authenticate the user.
+- [ ] Return equivalent public responses regardless of account existence or verification status.
+- [ ] Reuse the existing email delivery, localization and background execution contracts.
+- [ ] Cover all three registration scenarios and email-delivery failures with meaningful HTTP tests.
+- [ ] Document the resulting behavior in `docs/authentication.md`.
+
 ### Cross-flow acceptance
 
 - [ ] Relevant form, runtime and HTTP checks cover registration → fixture verification → credential sign-in → profile edit → sign-out, and recovery → new-password sign-in with prior sessions revoked.
@@ -176,6 +190,8 @@ Close security gaps, select a justified serverless abuse-control strategy and pr
 - [ ] Review known/unknown email outcomes for registration, sign-in, resend and recovery, including public status/body and gross timing differences. Provider delivery latency must not expose account existence; do not promise identical network timing.
 - [ ] Preserve native credential verification without adding a global resource verification gate or bypassing verification in recovery flows.
 - [ ] Preserve authoritative sign-out, expiry and reset revocation with cookie caching disabled. Add regression coverage for discovered gaps rather than replacing repeatable checks with a manual audit.
+- [ ] Verify that repeated registration, verification resends and account-exists notifications are subject to effective abuse controls, preventing email flooding and account enumeration.
+- [ ] Evaluate and mitigate account pre-hijacking risks associated with credentials established before email verification, including repeated registration and recovery flows.
 
 ### 4. Prevent personalized data leakage through caching.
 

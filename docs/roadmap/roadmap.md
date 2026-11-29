@@ -37,12 +37,49 @@ Deliver localized, accessible authentication/account screens with meaningful beh
 - Phases 4–5 server/session/navigation contracts pass locally. Preserve their routes, middleware and safe-return helper.
 - Screens use the existing shadcn-vue/Reka components, page container, toaster, vee-validate + Zod and i18n configuration.
 
-### 3. Add the protected account screen, display-name editing and sign-out.
+### 3. Application shell and account management
 
-- [ ] Complete `/account` with SSR current-user data, name/email/verification display and navigation from `AppHeader.vue`.
+#### 3.1. Application layout and sidebar
+
+- [ ] Use the official shadcn-vue Sidebar 07 block as the reference application shell.
+- [ ] Implement `app/layouts/application.vue` using `SidebarProvider`, `AppSidebar` and `SidebarInset`.
+- [ ] Keep public and authentication pages independent of the application layout.
+- [ ] Select the application layout explicitly from protected pages, preserving their existing authorization middleware.
+- [ ] Remove demo metadata, placeholder content, teams, projects and non-functional navigation.
+- [ ] Use `NuxtLink` for application navigation.
+- [ ] Preserve icon-collapse behavior, mobile navigation and sidebar state across reloads, with SSR-compatible initialization.
+- [ ] Maintain the public entry point to `/account` from `AppHeader.vue`.
+- [ ] Verify responsive behavior, hydration, keyboard interaction, focus management and localization.
+
+#### 3.2. Session-aware user menu
+
+- [ ] Adapt the Sidebar 07 `NavUser.vue` pattern into a reusable `UserMenu.vue`.
+- [ ] Integrate the user menu into `SidebarFooter`.
+- [ ] Display the authenticated user's name, email and avatar initials.
+- [ ] Provide account navigation and sign-out actions.
+- [ ] Consume the existing Phase 5 session contract without introducing a parallel authentication store or duplicate session state.
+- [ ] Pass user data and actions through explicit component interfaces, keeping presentation independent of session retrieval and authentication endpoints.
+- [ ] Preserve SSR and hydration consistency without displaying placeholder identities or treating session retrieval failures as anonymous sessions.
+- [ ] Keep the user menu reusable outside the sidebar.
+
+#### 3.3. Protected account screen and profile editing
+
+- [ ] Complete `/account` using the application layout and existing authorization middleware.
+- [ ] Retrieve current-user data through the existing SSR `/api/account` contract.
+- [ ] Display name, email and verification status.
 - [ ] Implement the [profile edit contract](../authentication.md#profile-edits-through-better-auth) through native `updateUser` and enforce the chosen display-name rule server-side.
-- [ ] Refresh displayed session/account data only after confirmed success; preserve unsaved input on failure. Forged user selectors or verification fields cannot change another user's data or authority.
-- [ ] Use Phase 5 sign-out behavior. Email changes, deletion, uploads and linked-provider management remain outside scope.
+- [ ] Refresh displayed session and account data, including the user menu, only after confirmed success.
+- [ ] Preserve unsaved input on failure.
+- [ ] Ensure forged user selectors or verification fields cannot change another user's data or authority.
+- [ ] Email changes, account deletion, avatar uploads and linked-provider management remain outside scope.
+
+#### 3.4. Sign-out and session consistency
+
+- [ ] Connect the user menu sign-out action to the existing Phase 5 sign-out contract.
+- [ ] Prevent duplicate submissions and preserve accurate session state on failure.
+- [ ] Clear personalized data and redirect after confirmed sign-out.
+- [ ] Verify session and account consistency after sign-in, profile editing, sign-out, session expiry, page refresh and client navigation.
+- [ ] Preserve authoritative server-side session validation independently of layout and presentation state.
 
 ### 4. Validate forms with authoritative server checks.
 

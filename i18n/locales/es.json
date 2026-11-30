@@ -87,7 +87,7 @@
     "saveError": "No se pudo guardar tu nombre. Vuelve a intentarlo.",
     "signOut": "Cerrar sesión",
     "signingOut": "Cerrando sesión…",
-    "signOutError": "No se pudo cerrar tu sesión. Vuelve a intentarlo."
+    "signOutError": "No se pudo confirmar el cierre de sesión. Vuelve a intentarlo."
   },
   "languages": {
     "en": "Inglés",

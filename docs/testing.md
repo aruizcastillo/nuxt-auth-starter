@@ -22,9 +22,11 @@ Use the [README command table](../README.md#development-commands) for lint, type
 
 `pnpm test:run --project nuxt` mounts the auth pages and forms with real field components, validation and localization. Mutation responses are mocked at the native auth client boundary. Cases cover field errors and focus, password bounds and whitespace, transitions to verification, one-time email prefill, generic email acknowledgements, duplicate submits, the HTTP 429 retry interval, password confirmation and token removal after reset.
 
-The same project exercises the user menu outside the sidebar, its localized actions and initials, the shared account request and retry, and the layout's sign-out states.
+The same project exercises the user menu outside the sidebar, its localized actions and initials, and the shared account request and retry. The sign-out tests cover duplicate submissions, a failed request with an active session, an unavailable session lookup and a lost response after the session ends. They verify that account and navigation data are cleared before leaving, a pending profile save is discarded, and protected navigation works after a new sign-in.
 
 Profile tests cover the Unicode name limit, localized field errors and focus, draft retention and duplicate submissions. They also cover a confirmed save followed by a failed account read, a read-only retry that updates both the form and menu, and isolation from late responses after a session switches users.
+
+For a local browser check, sign in with a disposable verified account, reload `/account` and open `/account?tab=profile` in a second tab. Sign out from the first tab. Check that the second tab reaches sign-in with its return destination. Go back in the first tab and revisit Account, then reload. Each visit after sign-out should leave account data unavailable. Automated browser coverage belongs to [Phase 8](roadmap/roadmap.md#phase-8).
 
 ## Email transport coverage
 
@@ -42,7 +44,7 @@ The key Node lifecycle test blocks the transport, receives signup/resend HTTP ac
 
 The mounted `/api/account` tests cover guest, expired and revoked sessions, forged headers, exact user projection, invalid queries and private cache headers. The verification-policy regression uses a real unverified session created with a test-specific Better Auth configuration. A unit check covers lookup-error propagation.
 
-The mounted profile test verifies that the native update persists a normalized name and exposes it in the session, account projection and localized SSR page. It checks guest denial and the strict body error code against the actual Better Auth handler, then verifies the persisted projection for both accounts.
+The mounted profile test verifies that the native update persists a normalized name and exposes it in the session, account projection and localized SSR page. It checks guest denial and the strict body error code against the actual Better Auth handler, then verifies the persisted projection for both accounts. It signs out the edited account and replays its former cookie against both the account API and the SSR page while the second account remains active. The expiry test checks the same protection for an expired cookie.
 
 The SSR tests request the account page for two independent users and a guest concurrently, with a Vercel-style inferred URL present. They check private cache headers, session-token exclusion from the HTML, redirects and access to public verification and recovery routes. They also check the public Account link, default layout isolation and the correct user menu in expanded and collapsed sidebars. Unit tests cover the shared redirect policy.
 

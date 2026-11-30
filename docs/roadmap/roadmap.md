@@ -47,11 +47,7 @@ The [profile edit contract](../authentication.md#profile-edits-through-better-au
 
 #### 3.4. Sign-out and session consistency
 
-- [ ] Connect the user menu sign-out action to the existing Phase 5 sign-out contract.
-- [ ] Prevent duplicate submissions and preserve accurate session state on failure.
-- [ ] Clear personalized data and redirect after confirmed sign-out.
-- [ ] Verify session and account consistency after sign-in, profile editing, sign-out, session expiry, page refresh and client navigation.
-- [ ] Preserve authoritative server-side session validation independently of layout and presentation state.
+The [session-aware navigation contract](../authentication.md#session-aware-navigation) documents native sign-out, recovery after an uncertain result and shared cleanup on session loss. [Authentication and account form coverage](../testing.md#authentication-and-account-form-coverage) and [HTTP coverage](../testing.md#http-coverage) describe the checks for navigation, expiry and revocation.
 
 ### 4. Validate forms with authoritative server checks.
 

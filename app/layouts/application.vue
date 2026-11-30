@@ -18,6 +18,12 @@ const signingOut = ref(false)
 const signOutError = ref(false)
 let leavingApplication = false
 
+function sessionIsAbsent() {
+  const session = liveSession?.value
+  return session && !session.isPending && !session.isRefetching
+    && (session.error ? session.error.status === 401 : !session.data)
+}
+
 async function leaveApplication(redirect?: string) {
   if (leavingApplication) return
   leavingApplication = true
@@ -43,23 +49,25 @@ if (liveSession) {
     if (id) accountUserId = id
   }, { flush: 'sync' })
 
-  watch(error, async (failure) => {
-    if (failure?.status === 401) await leaveApplication(safeRedirect(route.fullPath))
+  watch([error, signingOut], async ([failure, pending]) => {
+    if (!pending && failure?.status === 401) await leaveApplication(safeRedirect(route.fullPath))
   }, { immediate: true })
 
-  watch(liveSession, async (session) => {
-    if (session.isPending || session.isRefetching || signingOut.value || leavingApplication) return
+  watch([liveSession, signingOut], async ([session, pending]) => {
+    if (session.isPending || session.isRefetching || pending || leavingApplication) return
     if (session.error && session.error.status !== 401) return
 
-    if (!session.data) {
+    if (sessionIsAbsent()) {
       await leaveApplication(safeRedirect(route.fullPath))
       return
     }
 
-    const id = session.data.user.id
-    const changed = accountUserId && accountUserId !== id
+    const id = session.data?.user.id
+    if (!id) return
+    const changed = accountUserId !== undefined && accountUserId !== id
     accountUserId = id
     if (changed) {
+      signOutError.value = false
       clear()
       await refresh()
     }
@@ -67,26 +75,33 @@ if (liveSession) {
 }
 
 async function signOut() {
-  if (signingOut.value || leavingApplication) return
+  if (!liveSession || signingOut.value || leavingApplication) return
   signingOut.value = true
   signOutError.value = false
 
   try {
-    const { error } = await authClient.signOut()
-    if (error) {
-      signOutError.value = true
+    const confirmed = await authClient.signOut().then(
+      ({ data, error }) => !error && data?.success === true,
+      () => false,
+    )
+    if (confirmed) {
+      await leaveApplication()
       return
     }
-  }
-  catch {
+
+    const wasAbsent = sessionIsAbsent()
+    await liveSession.value.refetch().catch(() => undefined)
+    const session = liveSession.value
+    if (sessionIsAbsent() || (wasAbsent && !session.data)) {
+      await leaveApplication()
+      return
+    }
+
     signOutError.value = true
-    return
   }
   finally {
     signingOut.value = false
   }
-
-  await leaveApplication()
 }
 </script>
 
@@ -105,6 +120,12 @@ async function signOut() {
         <SidebarTrigger>{{ $t('navigation.toggleSidebar') }}</SidebarTrigger>
       </header>
       <div class="flex flex-1 flex-col py-8 md:py-16">
+        <p
+          class="sr-only"
+          role="status"
+        >
+          {{ signingOut ? $t('account.signingOut') : '' }}
+        </p>
         <UiPageContainer
           v-if="signOutError"
           size="narrow"

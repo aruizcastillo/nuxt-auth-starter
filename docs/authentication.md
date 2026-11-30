@@ -49,7 +49,9 @@ The `auth` middleware protects `/account`. The `guest` middleware redirects auth
 
 The optional `redirect` query accepts a single local destination. `safeRedirect()` allows `/` and `/account`, preserves valid query strings and fragments, and otherwise defaults to `/account`. The links between the credential screens preserve the validated destination.
 
-The application layout subscribes to Better Auth's native Vue session observer in the browser. This activates the library's focus and cross-tab listeners. An observed revocation or an account `401` clears the account and navigation data before returning to sign-in, where the native session check resolves current access. Successful native sign-out also clears the view. An error returned to the browser leaves the current account view available for a retry. Better Auth can clear the browser cookie after logging a database deletion failure, so verify database revocation by testing the previous session against the protected endpoint.
+The application layout subscribes to Better Auth's native Vue session observer in the browser. This activates the library's focus and cross-tab listeners. An observed revocation, expired session or account `401` clears account and navigation data before replacing the current route with sign-in and a validated return destination.
+
+The user menu calls native `signOut`. The layout locks the action through the request and any follow-up session check. A native `success: true` response confirms the browser sign-out. After a failed or unexpected response, the layout asks the same observer to refetch once. Confirmed absence completes sign-out. An active session or unavailable lookup leaves the last confirmed view available with a retryable notice. Explicit sign-out uses the same cleanup and replaces the current route with `/sign-in`. Cleanup cancels pending account reads and invalidates the profile form. Better Auth can clear the browser cookie after logging a database deletion failure, so verify database revocation by testing the previous session against the protected endpoints.
 
 ### Application layout
 

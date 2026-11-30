@@ -86,6 +86,21 @@ async function getSession(cookie = '') {
   return response.json() as Promise<unknown>
 }
 
+async function expectAccountDenied(cookie: string, email: string) {
+  const projection = await fetch('/api/account', { headers: { cookie, accept: 'application/json' } })
+  expect(projection.status).toBe(401)
+  expect(projection.headers.get('cache-control')).toBe('private, no-store')
+  expect((await projection.text()).includes(email)).toBe(false)
+
+  const page = await fetch('/account?tab=profile', { headers: { cookie, accept: 'text/html' }, redirect: 'manual' })
+  expect(page.status).toBe(302)
+  expect(page.headers.get('cache-control')).toBe('private, no-store')
+  const destination = new URL(page.headers.get('location') ?? '', origin)
+  expect(destination.pathname).toBe('/sign-in')
+  expect(destination.searchParams.get('redirect')).toBe('/account?tab=profile')
+  expect((await page.text()).includes(email)).toBe(false)
+}
+
 const emailResponse = z.array(z.object({ text: z.string(), subject: z.string(), status: z.enum(['pending', 'accepted', 'failed']) }))
 async function emailControl(to: string, action = 'read', mode?: string) {
   const response = await fetch('/__test/email', {
@@ -245,7 +260,7 @@ describe('mounted Better Auth server', () => {
     }
   }, 90_000)
 
-  it('updates only the authenticated display name and rejects extra profile fields before persistence', async () => {
+  it('restricts profile editing, renders the saved name and revokes only the signed-out session', async () => {
     const first = { ...fixtures.credentials(), name: 'First profile' }
     const second = { ...fixtures.credentials(), name: 'Second profile' }
     const firstCookie = sessionCookie(await verifiedSignUp(first))
@@ -300,6 +315,16 @@ describe('mounted Better Auth server', () => {
     expect(html.match(/<input\b[^>]*\bname="name"[^>]*>/)?.[0]).toContain(`value="${name}"`)
     expect(html).toContain(`aria-label="Menú de usuario de ${name}"`)
     expect(html).not.toContain(second.email)
+
+    const signout = await post('sign-out', {}, updatedCookie)
+    expect(signout.status).toBe(200)
+    expect(await signout.json()).toEqual({ success: true })
+    expect(signout.headers.getSetCookie().some(value => /session_token=;.*Max-Age=0/i.test(value))).toBe(true)
+    await expectAccountDenied(updatedCookie, first.email)
+    expect(await getSession(updatedCookie)).toBeNull()
+    const otherAccount = await fetch('/api/account', { headers: { cookie: secondCookie } })
+    expect(otherAccount.status).toBe(200)
+    expect(await otherAccount.json()).toEqual({ user: secondUser })
   }, 90_000)
 
   it.each(['name', 'email', 'password'] as const)('requires registration %s without creating an account', async (field) => {
@@ -355,7 +380,7 @@ describe('mounted Better Auth server', () => {
     const active = sessionResponse.parse(await getSession(cookie))
     await target.db.update(session).set({ expiresAt: new Date(Date.now() - 60000) }).where(eq(session.id, active.session.id))
     expect(await getSession(cookie)).toBeNull()
-    expect((await fetch('/api/account', { headers: { cookie } })).status).toBe(401)
+    await expectAccountDenied(cookie, credentials.email)
   })
 })
 

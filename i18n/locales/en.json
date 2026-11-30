@@ -87,7 +87,7 @@
     "saveError": "We couldn't save your name. Try again.",
     "signOut": "Sign out",
     "signingOut": "Signing out…",
-    "signOutError": "We couldn't sign you out. Try again."
+    "signOutError": "We couldn't confirm sign-out. Try again."
   },
   "languages": {
     "en": "English",

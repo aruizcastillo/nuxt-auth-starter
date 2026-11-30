@@ -75,7 +75,11 @@ Recovery links land on `/reset-password`. The page checks the query shape, serve
 
 ### Profile edits through Better Auth
 
-[Phase 6](roadmap/roadmap.md#phase-6) uses native `updateUser` for display-name edits. Scope a Better Auth [before hook](https://better-auth.com/docs/concepts/hooks#before-hooks) to `/update-user` and validate a body containing only `name`. The native endpoint also accepts `image`, so enforce the field allowlist on the server. Use Better Auth's `APIError` for validation failures and preserve the native session and origin checks and success response. The name constraints are part of the Phase 6 form contract.
+`/account` displays the email and its verification status as read-only values. The display-name form shares a Zod schema with the server. It trims surrounding whitespace and requires 1–100 Unicode code points. The rule applies to profile edits.
+
+The form calls native `updateUser`. A Better Auth [before hook](https://better-auth.com/docs/concepts/hooks#before-hooks) on `/update-user` accepts only `{ name }` and passes the normalized value to the endpoint. Invalid bodies rejected by the schema receive HTTP 400 `INVALID_PROFILE_UPDATE`. Better Auth derives the user from the session and retains its origin checks and native `{ status: true }` response.
+
+A rejected save keeps the draft. After the endpoint confirms success, Better Auth refreshes its session and the page refreshes the shared account data for the form and the menu. If the account read fails, the form stays mounted and displays the save confirmation. Retry repeats the account read. When the session changes, the view discards the previous draft and late responses. Aborting a pending save at the client leaves any write already applied by the server in place.
 
 ## Configuration and initialization
 

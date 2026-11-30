@@ -37,20 +37,33 @@ if (import.meta.server && error.value?.status === 401) {
 }
 
 if (liveSession) {
+  // A failed account read can empty the shared data before the session changes.
+  let accountUserId = user.value?.id
+  watch(() => user.value?.id, (id) => {
+    if (id) accountUserId = id
+  }, { flush: 'sync' })
+
   watch(error, async (failure) => {
     if (failure?.status === 401) await leaveApplication(safeRedirect(route.fullPath))
   }, { immediate: true })
 
   watch(liveSession, async (session) => {
-    if (session.isPending || session.isRefetching || signingOut.value) return
+    if (session.isPending || session.isRefetching || signingOut.value || leavingApplication) return
     if (session.error && session.error.status !== 401) return
 
-    if (!session.data) await leaveApplication(safeRedirect(route.fullPath))
-    else if (user.value && user.value.id !== session.data.user.id) {
+    if (!session.data) {
+      await leaveApplication(safeRedirect(route.fullPath))
+      return
+    }
+
+    const id = session.data.user.id
+    const changed = accountUserId && accountUserId !== id
+    accountUserId = id
+    if (changed) {
       clear()
       await refresh()
     }
-  }, { immediate: true })
+  }, { immediate: true, flush: 'sync' })
 }
 
 async function signOut() {

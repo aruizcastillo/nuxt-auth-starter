@@ -245,6 +245,63 @@ describe('mounted Better Auth server', () => {
     }
   }, 90_000)
 
+  it('updates only the authenticated display name and rejects extra profile fields before persistence', async () => {
+    const first = { ...fixtures.credentials(), name: 'First profile' }
+    const second = { ...fixtures.credentials(), name: 'Second profile' }
+    const firstCookie = sessionCookie(await verifiedSignUp(first))
+    const secondCookie = sessionCookie(await verifiedSignUp(second))
+    const firstUser = sessionResponse.parse(await getSession(firstCookie)).user
+    const secondUser = sessionResponse.parse(await getSession(secondCookie)).user
+
+    const guest = await post('update-user', { name: 'Guest edit' })
+    expect(guest.status).toBe(401)
+    noSessionCookie(guest)
+
+    const name = 'Álex Jardín'
+    const updated = await post('update-user', { name: `  ${name}  ` }, firstCookie)
+    expect(updated.status).toBe(200)
+    expect(await updated.json()).toEqual({ status: true })
+    const updatedCookie = sessionCookie(updated)
+
+    for (const body of [
+      {},
+      { name: ' \t ' },
+      { name: 10 },
+      { name: '🪴'.repeat(101) },
+      { name: 'Change the second profile', userId: secondUser.id },
+      { name: 'Change verification', emailVerified: false },
+      { name: 'Change email', email: second.email },
+      { name: 'Change image', image: 'https://example.test/avatar.png' },
+    ]) {
+      const rejected = await post('update-user', body, updatedCookie)
+      expect(rejected.status).toBe(400)
+      expect(await rejected.json()).toMatchObject({ code: 'INVALID_PROFILE_UPDATE' })
+      noSessionCookie(rejected)
+    }
+
+    const storedFirstUser = { ...firstUser, name }
+    for (const [cookie, expected] of [[updatedCookie, storedFirstUser], [secondCookie, secondUser]] as const) {
+      expect(sessionResponse.parse(await getSession(cookie)).user).toEqual(expected)
+      const projection = await fetch('/api/account', { headers: { cookie } })
+      expect(projection.status).toBe(200)
+      expect(await projection.json()).toEqual({ user: expected })
+      const rows = await target.db.select().from(user).where(eq(user.id, expected.id))
+      expect(rows).toMatchObject([{ ...expected, image: null }])
+    }
+
+    const page = await fetch('/account', {
+      headers: { 'cookie': updatedCookie, 'accept': 'text/html', 'accept-language': 'es' },
+    })
+    expect(page.status).toBe(200)
+    expect(page.headers.get('cache-control')).toBe('private, no-store')
+    const html = await page.text()
+    expect(html).toContain('Nombre visible')
+    expect(html).toContain('Verificado')
+    expect(html.match(/<input\b[^>]*\bname="name"[^>]*>/)?.[0]).toContain(`value="${name}"`)
+    expect(html).toContain(`aria-label="Menú de usuario de ${name}"`)
+    expect(html).not.toContain(second.email)
+  }, 90_000)
+
   it.each(['name', 'email', 'password'] as const)('requires registration %s without creating an account', async (field) => {
     const credentials = fixtures.credentials()
     const body = Object.fromEntries(Object.entries(credentials).filter(([key]) => key !== field))

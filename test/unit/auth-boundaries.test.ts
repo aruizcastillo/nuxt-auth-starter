@@ -38,13 +38,12 @@ describe('Better Auth method boundaries', () => {
 })
 
 describe('native email configuration', () => {
-  it('composes callbacks with a provider-independent sender and no hooks', async () => {
+  it('composes native callbacks with a provider-independent sender', async () => {
     const send = vi.fn().mockResolvedValue(undefined)
     const auth = createAuth(parseAuthConfig({
       betterAuthSecret: 'boundary-test-secret-with-at-least-32-characters',
       betterAuthUrl: 'https://auth.example.test',
     }), createDatabase('postgresql://unused:unused@localhost/unused'), send)
-    expect(auth.options).not.toHaveProperty('hooks')
     expect(auth.options).not.toHaveProperty('advanced.backgroundTasks')
     expect(auth.options.emailVerification).toMatchObject({
       sendOnSignUp: true, sendOnSignIn: false, autoSignInAfterVerification: false,

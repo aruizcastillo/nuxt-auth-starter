@@ -18,11 +18,13 @@ Run lint and typecheck when relevant to the change. The full suite builds its ow
 
 Use the [README command table](../README.md#development-commands) for lint, typecheck, unit tests and build. `pnpm test:run` includes database mutations; it requires the explicit disposable target below. Missing infrastructure fails rather than silently skipping the suite. No Markdown-specific validation script exists.
 
-## Credential form coverage
+## Authentication and account form coverage
 
 `pnpm test:run --project nuxt` mounts the auth pages and forms with real field components, validation and localization. Mutation responses are mocked at the native auth client boundary. Cases cover field errors and focus, password bounds and whitespace, transitions to verification, one-time email prefill, generic email acknowledgements, duplicate submits, the HTTP 429 retry interval, password confirmation and token removal after reset.
 
 The same project exercises the user menu outside the sidebar, its localized actions and initials, the shared account request and retry, and the layout's sign-out states.
+
+Profile tests cover the Unicode name limit, localized field errors and focus, draft retention and duplicate submissions. They also cover a confirmed save followed by a failed account read, a read-only retry that updates both the form and menu, and isolation from late responses after a session switches users.
 
 ## Email transport coverage
 
@@ -39,6 +41,8 @@ Credential tests cover validation, bounds, native normalization/hash persistence
 The key Node lifecycle test blocks the transport, receives signup/resend HTTP acknowledgements with provider work still pending, then releases and observes acceptance. It compares anonymous resend acknowledgements for pending, verified and unknown addresses. Recovery covers the SSR response for a reset link, expired and used callbacks, revocation of earlier sessions for the affected account and preservation of an unrelated session. The previous password fails and the new password allows sign-in. Provider rejection and a real ten-second timeout preserve generic recovery responses and allow subsequent verification. Unit transport tests retain the other error classifications.
 
 The mounted `/api/account` tests cover guest, expired and revoked sessions, forged headers, exact user projection, invalid queries and private cache headers. The verification-policy regression uses a real unverified session created with a test-specific Better Auth configuration. A unit check covers lookup-error propagation.
+
+The mounted profile test verifies that the native update persists a normalized name and exposes it in the session, account projection and localized SSR page. It checks guest denial and the strict body error code against the actual Better Auth handler, then verifies the persisted projection for both accounts.
 
 The SSR tests request the account page for two independent users and a guest concurrently, with a Vercel-style inferred URL present. They check private cache headers, session-token exclusion from the HTML, redirects and access to public verification and recovery routes. They also check the public Account link, default layout isolation and the correct user menu in expanded and collapsed sidebars. Unit tests cover the shared redirect policy.
 

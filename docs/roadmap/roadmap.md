@@ -43,14 +43,7 @@ The [application layout](../authentication.md#application-layout) provides the s
 
 #### 3.3. Protected account screen and profile editing
 
-- [ ] Complete `/account` using the application layout and existing authorization middleware.
-- [ ] Retrieve current-user data through the existing SSR `/api/account` contract.
-- [ ] Display name, email and verification status.
-- [ ] Implement the [profile edit contract](../authentication.md#profile-edits-through-better-auth) through native `updateUser` and enforce the chosen display-name rule server-side.
-- [ ] Refresh displayed session and account data, including the user menu, only after confirmed success.
-- [ ] Preserve unsaved input on failure.
-- [ ] Ensure forged user selectors or verification fields cannot change another user's data or authority.
-- [ ] Email changes, account deletion, avatar uploads and linked-provider management remain outside scope.
+The [profile edit contract](../authentication.md#profile-edits-through-better-auth) documents the protected account screen and its native display-name update.
 
 #### 3.4. Sign-out and session consistency
 
@@ -65,7 +58,7 @@ The [application layout](../authentication.md#application-layout) provides the s
 - [ ] Keep safely shared rules in `shared/validation/auth.ts` and `shared/validation/profile.ts` where useful. Client and server rules agree, including documented password bounds and the chosen display-name constraint; passwords remain untransformed.
 - [ ] Integrate vee-validate/Zod with the existing field components, without an overlapping validation adapter.
 - [ ] Password confirmation is client-only and is not sent to auth endpoints. Map safe validation/auth codes to localized field/form errors; unknown failures remain generic and retryable.
-- [ ] Prove meaningful boundary rules, prevention of invalid submissions and authoritative rejection when client validation is bypassed. A specific name-length limit remains to be confirmed during implementation; previous example values are not a new policy decision.
+- [ ] Prove meaningful boundary rules, prevention of invalid submissions and authoritative rejection when client validation is bypassed.
 
 ### 5. Provide usable pending, success and failure states.
 

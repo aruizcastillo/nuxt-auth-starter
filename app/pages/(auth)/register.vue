@@ -31,7 +31,8 @@ async function onSuccess(email: string) {
         </UiCardDescription>
       </UiCardHeader>
 
-      <UiCardContent>
+      <UiCardContent class="flex flex-col gap-4">
+        <AuthGuestGuard />
         <AuthRegisterForm
           :callback-u-r-l="callbackURL"
           @success="onSuccess"

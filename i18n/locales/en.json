@@ -6,7 +6,15 @@
     "description": "A Nuxt starter with preconfigured authentication."
   },
   "home": { "greeting": "Hello Nuxt!" },
-  "navigation": { "main": "Main navigation", "home": "Home" },
+  "navigation": {
+    "main": "Main navigation",
+    "home": "Home",
+    "account": "Account",
+    "userMenu": "User menu for {user}",
+    "toggleSidebar": "Toggle sidebar",
+    "closeSidebar": "Close navigation",
+    "sidebarDescription": "Navigate the signed-in area."
+  },
   "common": {
     "language": "Language",
     "theme": "Theme",
@@ -16,6 +24,8 @@
     "signIn": "Sign in",
     "signInDescription": "Enter your email and password to access your account.",
     "signingIn": "Signing in…",
+    "confirmingSignIn": "Confirming your session…",
+    "sessionLoading": "Checking your session…",
     "register": "Create an account",
     "registerDescription": "Register with your email address.",
     "registering": "Creating account…",
@@ -56,6 +66,7 @@
       "invalidCredentials": "The email address or password is incorrect.",
       "rateLimited": "Too many attempts. Wait a moment and try again.",
       "signInFailed": "We couldn’t sign you in. Try again.",
+      "sessionLookup": "We couldn’t check your session. Try again.",
       "registrationFailed": "We couldn’t complete registration. Try again.",
       "verificationLink": "This verification link is invalid or has expired.",
       "emailRequestFailed": "We couldn’t process your request. Try again.",
@@ -66,11 +77,18 @@
   },
   "account": {
     "title": "Your account",
-    "loading": "Loading your account…",
-    "loadError": "We couldn't load your account. Try again.",
+    "displayName": "Display name",
+    "verification": "Email verification",
+    "verified": "Verified",
+    "unverified": "Not verified",
+    "nameTooLong": "Use at most {max} characters.",
+    "save": "Save name",
+    "saving": "Saving your name…",
+    "saved": "Your name was saved.",
+    "saveError": "We couldn't save your name. Try again.",
     "signOut": "Sign out",
     "signingOut": "Signing out…",
-    "signOutError": "We couldn't sign you out. Try again."
+    "signOutError": "We couldn't confirm sign-out. Try again."
   },
   "languages": {
     "en": "English",

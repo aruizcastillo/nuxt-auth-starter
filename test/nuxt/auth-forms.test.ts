@@ -1,5 +1,6 @@
-import { mountSuspended, registerEndpoint } from '@nuxt/test-utils/runtime'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { shallowRef } from 'vue'
 import EmailLinkForm from '~/components/auth/EmailLinkForm.vue'
 import SignInForm from '~/components/auth/SignInForm.vue'
 import RegisterForm from '~/components/auth/RegisterForm.vue'
@@ -9,13 +10,13 @@ import ResetPasswordPage from '~/pages/(auth)/reset-password.vue'
 import SignInPage from '~/pages/(auth)/sign-in.vue'
 import VerifyEmailPage from '~/pages/(auth)/verify-email.vue'
 
-const { signIn, signUp, sendVerificationEmail, requestPasswordReset, resetPassword, getSession } = vi.hoisted(() => ({
+const { signIn, signUp, sendVerificationEmail, requestPasswordReset, resetPassword, refetch } = vi.hoisted(() => ({
   signIn: vi.fn(),
   signUp: vi.fn(),
   sendVerificationEmail: vi.fn(),
   requestPasswordReset: vi.fn(),
   resetPassword: vi.fn(),
-  getSession: vi.fn(),
+  refetch: vi.fn(),
 }))
 
 vi.mock('~/lib/auth-client', async importOriginal => ({
@@ -26,15 +27,34 @@ vi.mock('~/lib/auth-client', async importOriginal => ({
     sendVerificationEmail,
     requestPasswordReset,
     resetPassword,
-    getSession,
   },
 }))
 
-registerEndpoint('/api/auth/get-session', () => null)
+const observe = (id?: string, error: { status: number } | null = null) => ({
+  data: id ? { user: { id } } : null, error, isPending: false, isRefetching: false, refetch,
+})
+const session = shallowRef(observe())
+mockNuxtImport('useClientSession', () => () => session)
 
+beforeEach(() => {
+  session.value = observe()
+})
 afterEach(() => vi.resetAllMocks())
 
 describe('credential forms', () => {
+  it('offers the verification link again after reading the callback error in the browser', async () => {
+    const wrapper = await mountSuspended(SignInPage, { route: '/sign-in?error=INVALID_TOKEN&redirect=/app/account' })
+    expect(wrapper.get('[role="alert"]').text()).toBe('This verification link is invalid or has expired.')
+    expect(wrapper.get('a[href^="/verify-email"]').attributes('href')).toBe('/verify-email?redirect=/app/account')
+  })
+
+  it('keeps verification accessible to a signed-in visitor', async () => {
+    session.value = observe('other')
+    const wrapper = await mountSuspended(VerifyEmailPage, { route: '/verify-email' })
+    expect(wrapper.get('h1').text()).toBe('Verify your email')
+    expect(wrapper.get('[data-slot="card-footer"] a').attributes('href')).toBe('/app/account')
+  })
+
   it('associates validation errors, focuses the first invalid field and blocks submission', async () => {
     const wrapper = await mountSuspended(SignInForm, { attachTo: document.body })
     await wrapper.get('form').trigger('submit')
@@ -48,10 +68,10 @@ describe('credential forms', () => {
     expect(signIn).not.toHaveBeenCalled()
   })
 
-  it('blocks concurrent sign-in, preserves password spaces and lets a rejected request be retried', async () => {
+  it('blocks duplicate sign-in through session confirmation and offers a retry if the read fails', async () => {
     const pending = Promise.withResolvers<{ data: null, error: { code: string, status: number } }>()
     signIn.mockReturnValueOnce(pending.promise).mockResolvedValueOnce({ data: { redirect: false }, error: null })
-    const wrapper = await mountSuspended(SignInForm)
+    const wrapper = await mountSuspended(SignInPage, { route: '/sign-in' })
     const email = wrapper.get<HTMLInputElement>('input[name="email"]')
     const password = wrapper.get<HTMLInputElement>('input[name="password"]')
     const form = wrapper.get('form')
@@ -69,11 +89,25 @@ describe('credential forms', () => {
     await vi.waitFor(() => expect(button.element.disabled).toBe(false))
     expect(wrapper.get('[role="alert"]').text()).toBe('The email address or password is incorrect.')
     expect(email.element.value).toBe('person@example.test')
-    expect(wrapper.emitted('success')).toBeUndefined()
 
     await form.trigger('submit')
-    await vi.waitFor(() => expect(wrapper.emitted('success')).toEqual([[]]))
+    await vi.waitFor(() => expect(button.text()).toBe('Confirming your session…'))
+    expect(wrapper.get('[role="status"]:not([aria-hidden])').text()).toBe('Confirming your session…')
+    expect(button.element.disabled).toBe(true)
     expect(password.element.value).toBe('')
+    expect(wrapper.vm.$router.currentRoute.value.path).toBe('/sign-in')
+    await form.trigger('submit')
+    expect(signIn).toHaveBeenCalledTimes(2)
+
+    session.value = { ...observe(), isPending: true, isRefetching: true }
+    await form.trigger('submit')
+    expect(button.element.disabled).toBe(true)
+    session.value = observe(undefined, { status: 503 })
+    await vi.waitFor(() => expect(wrapper.get('[role="alert"]').text()).toContain('check your session'))
+    expect(button.element.disabled).toBe(false)
+    await wrapper.get('[role="alert"] + button').trigger('click')
+    expect(refetch).toHaveBeenCalledOnce()
+    expect(signIn).toHaveBeenCalledTimes(2)
   })
 
   it.each([
@@ -89,12 +123,11 @@ describe('credential forms', () => {
 
     await vi.waitFor(() => expect(wrapper.get('[role="alert"]').text()).toBe(message))
     expect(wrapper.get<HTMLButtonElement>('button[type="submit"]').element.disabled).toBe(false)
-    expect(wrapper.emitted('success')).toBeUndefined()
   })
 
   it.each([7, 8, 128, 129])('checks the %i-character registration password boundary', async (length) => {
     signUp.mockResolvedValueOnce({ data: { token: null }, error: null })
-    const callbackURL = '/sign-in?redirect=/account'
+    const callbackURL = '/sign-in?redirect=/app/account'
     const wrapper = await mountSuspended(RegisterForm, { props: { callbackURL } })
     const password = ` ${'x'.repeat(length - 2)} `
 
@@ -146,7 +179,7 @@ describe('credential forms', () => {
     await wrapper.get('input[name="password"]').setValue('password')
     await wrapper.get('form').trigger('submit')
 
-    await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/verify-email?redirect=/account'))
+    await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/verify-email?redirect=/app'))
     const verification = await mountSuspended(VerifyEmailPage, { route: router.currentRoute.value.fullPath })
     expect(verification.get('h1').text()).toBe('Check your email')
     expect(verification.get<HTMLInputElement>('input[name="email"]').element.value).toBe('person@example.test')
@@ -157,7 +190,7 @@ describe('credential forms', () => {
 
   it('opens verification with a safe destination only for unverified credentials', async () => {
     signIn.mockResolvedValueOnce({ data: null, error: { code: 'EMAIL_NOT_VERIFIED', status: 403 } })
-    const destination = '/account?tab=profile#name'
+    const destination = '/app/account?tab=profile#name'
     const wrapper = await mountSuspended(SignInPage, { route: `/sign-in?${new URLSearchParams({ redirect: destination })}` })
     const router = wrapper.vm.$router
 
@@ -179,7 +212,7 @@ describe('verification and recovery forms', () => {
     sendVerificationEmail.mockReturnValueOnce(pending.promise)
     const wrapper = await mountSuspended(EmailLinkForm, {
       attachTo: document.body,
-      props: { purpose: 'verification', initialEmail: 'person@example.test', returnTo: '/sign-in?redirect=/account' },
+      props: { purpose: 'verification', initialEmail: 'person@example.test', returnTo: '/sign-in?redirect=/app/account' },
     })
     const form = wrapper.get('form')
     const button = wrapper.get<HTMLButtonElement>('button[type="submit"]')
@@ -188,7 +221,7 @@ describe('verification and recovery forms', () => {
     await form.trigger('submit')
     await vi.waitFor(() => expect(sendVerificationEmail).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
       email: 'person@example.test',
-      callbackURL: '/sign-in?redirect=/account',
+      callbackURL: '/sign-in?redirect=/app/account',
     })))
     expect(button.element.disabled).toBe(true)
     pending.resolve({ data: { status: true }, error: null })
@@ -228,13 +261,15 @@ describe('verification and recovery forms', () => {
   it.each(['', '?token=', '?token=a%20b', '?token=a&token=b', '?token=a&error=INVALID_TOKEN'])('offers a fresh link for an invalid query %s', async (query) => {
     const wrapper = await mountSuspended(ResetPasswordPage, { route: `/reset-password${query}` })
     expect(wrapper.find('form').exists()).toBe(false)
-    expect(wrapper.get('a[href^="/forgot-password"]').attributes('href')).toBe('/forgot-password?redirect=/account')
+    expect(wrapper.get('a[href^="/forgot-password"]').attributes('href')).toBe('/forgot-password?redirect=/app')
     expect(resetPassword).not.toHaveBeenCalled()
   })
 
   it.each([false, true])('validates confirmation and removes the token after success with another session %s', async (anotherSession) => {
     resetPassword.mockResolvedValueOnce({ data: { status: true }, error: null })
-    getSession.mockResolvedValueOnce({ data: anotherSession ? { user: { id: 'other' } } : null, error: null })
+    refetch.mockImplementationOnce(async () => {
+      session.value = observe(anotherSession ? 'other' : undefined)
+    })
     const wrapper = await mountSuspended(ResetPasswordPage, {
       route: '/reset-password?token=fixture&redirect=%2F',
       attachTo: document.body,
@@ -251,11 +286,12 @@ describe('verification and recovery forms', () => {
     await wrapper.get('input[name="confirmPassword"]').setValue(password)
     await form.trigger('submit')
     await vi.waitFor(() => expect(wrapper.get('h1').text()).toBe('Password updated'))
-    const link = anotherSession ? '/account' : '/sign-in?redirect=/'
+    const link = anotherSession ? '/app/account' : '/sign-in?redirect=/'
     await vi.waitFor(() => expect(wrapper.find(`a[href="${link}"]`).exists()).toBe(true))
     const request = { token: 'fixture', newPassword: password, fetchOptions: expect.any(Object) }
     expect(resetPassword).toHaveBeenCalledExactlyOnceWith(request)
     expect(router.currentRoute.value.query).toEqual({ redirect: '/' })
+    expect(refetch).toHaveBeenCalledOnce()
     expect(wrapper.find('form').exists()).toBe(false)
     expect(document.activeElement).toBe(wrapper.get('h1').element)
   })
@@ -269,9 +305,9 @@ describe('verification and recovery forms', () => {
     await wrapper.get('input[name="confirmPassword"]').setValue('replacement-password')
     await wrapper.get('form').trigger('submit')
 
-    await vi.waitFor(() => expect(router.currentRoute.value.query).toEqual({ redirect: '/account' }))
+    await vi.waitFor(() => expect(router.currentRoute.value.query).toEqual({ redirect: '/app' }))
     expect(wrapper.get('[role="alert"]').text()).toContain('Request a new link')
     expect(wrapper.find('a[href^="/forgot-password"]').exists()).toBe(true)
-    expect(getSession).not.toHaveBeenCalled()
+    expect(refetch).not.toHaveBeenCalled()
   })
 })

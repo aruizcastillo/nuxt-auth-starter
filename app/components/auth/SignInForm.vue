@@ -3,12 +3,15 @@ import { Field as VeeField, useForm } from 'vee-validate'
 import { z } from 'zod'
 import { maxPasswordLength } from '#shared/validation/auth'
 import { authClient } from '~/lib/auth-client'
+import { sessionStatus } from '~/lib/session-access'
 
-const emit = defineEmits<{ success: [], verificationRequired: [email: string] }>()
+const emit = defineEmits<{ verificationRequired: [email: string] }>()
 const { t } = useI18n()
 const id = useId()
 const form = useTemplateRef<HTMLFormElement>('form')
 const formError = ref<string>()
+const session = useClientSession()
+const awaitingSession = ref(false)
 
 const { handleSubmit, isSubmitting, resetForm } = useForm({
   initialValues: { email: '', password: '' },
@@ -18,6 +21,19 @@ const { handleSubmit, isSubmitting, resetForm } = useForm({
       .min(1, 'auth.errors.passwordRequired')
       .max(maxPasswordLength, 'auth.errors.passwordTooLong'),
   }),
+})
+
+const isBusy = computed(() => isSubmitting.value || awaitingSession.value)
+const statusMessage = computed(() => {
+  if (awaitingSession.value) return t('auth.confirmingSignIn')
+  return isSubmitting.value ? t('auth.signingIn') : ''
+})
+
+watch(() => sessionStatus(session?.value), (status) => {
+  if (!awaitingSession.value || status === 'pending' || status === 'authenticated') return
+
+  awaitingSession.value = false
+  if (status === 'guest') formError.value = 'auth.errors.signInFailed'
 })
 
 const submitCredentials = handleSubmit(async (credentials) => {
@@ -43,15 +59,15 @@ const submitCredentials = handleSubmit(async (credentials) => {
     return
   }
 
+  awaitingSession.value = true
   resetForm()
-  emit('success')
 }, async () => {
   await nextTick()
   form.value?.querySelector<HTMLInputElement>('input[aria-invalid="true"]')?.focus()
 })
 
 function onSubmit(event: SubmitEvent) {
-  if (isSubmitting.value) return
+  if (isBusy.value) return
   formError.value = undefined
   return submitCredentials(event)
 }
@@ -127,20 +143,20 @@ function onSubmit(event: SubmitEvent) {
 
       <UiButton
         type="submit"
-        :disabled="isSubmitting"
+        :disabled="isBusy"
       >
         <UiSpinner
-          v-if="isSubmitting"
+          v-if="isBusy"
           data-icon="inline-start"
           aria-hidden="true"
         />
-        {{ t('auth.signIn') }}
+        {{ t(awaitingSession ? 'auth.confirmingSignIn' : 'auth.signIn') }}
       </UiButton>
       <p
         class="sr-only"
         role="status"
       >
-        {{ isSubmitting ? t('auth.signingIn') : '' }}
+        {{ statusMessage }}
       </p>
     </UiFieldGroup>
   </form>

@@ -1,15 +1,17 @@
 <script setup lang="ts">
 import { safeRedirect } from '#shared/utils/safe-redirect'
-import { authClient } from '~/lib/auth-client'
+import { sessionStatus } from '~/lib/session-access'
 
 const route = useRoute()
 const router = useRouter()
 const nuxtApp = useNuxtApp()
+const linkReady = useAuthLinkReady()
 const destination = computed(() => safeRedirect(route.query.redirect))
 const heading = useTemplateRef<HTMLHeadingElement>('heading')
 const completed = ref(false)
-const signedIn = ref(false)
 const checkingSession = ref(false)
+const session = useClientSession()
+const signedIn = computed(() => !checkingSession.value && sessionStatus(session?.value) === 'authenticated')
 
 if (import.meta.server && route.query.token !== undefined) {
   // Nuxt 4.6 serializes the request URL here. The client router can read the browser URL.
@@ -19,6 +21,8 @@ if (import.meta.server && route.query.token !== undefined) {
 useHead({ meta: [{ name: 'referrer', content: 'no-referrer' }] })
 
 const token = computed(() => {
+  if (!linkReady.value) return undefined
+
   const value = route.query.token
   if (route.query.error !== undefined || typeof value !== 'string' || !value || /[\s\p{Cc}]/u.test(value)) {
     return undefined
@@ -39,17 +43,12 @@ async function onInvalidLink() {
 async function onSuccess() {
   checkingSession.value = true
   completed.value = true
-  nuxtApp.runWithContext(clearNavigationSession)
   await removeToken()
   await nextTick()
   heading.value?.focus()
 
   try {
-    const { data } = await authClient.getSession({ fetchOptions: { cache: 'no-store', retry: 0 } })
-    signedIn.value = Boolean(data)
-  }
-  catch {
-    // The sign-in page checks the native session again if this lookup fails.
+    await session?.value.refetch()
   }
   finally {
     checkingSession.value = false
@@ -78,7 +77,7 @@ async function onSuccess() {
           {{ $t('auth.resetPasswordDescription') }}
         </UiCardDescription>
         <UiCardDescription
-          v-else
+          v-else-if="linkReady"
           role="alert"
         >
           {{ $t('auth.errors.resetLink') }}
@@ -103,12 +102,12 @@ async function onSuccess() {
         >
           <NuxtLink
             v-if="completed"
-            :to="signedIn ? '/account' : { path: '/sign-in', query: { redirect: destination } }"
+            :to="signedIn ? '/app/account' : { path: '/sign-in', query: { redirect: destination } }"
           >
             {{ $t(signedIn ? 'auth.goToAccount' : 'auth.signIn') }}
           </NuxtLink>
           <NuxtLink
-            v-else
+            v-else-if="linkReady"
             :to="{ path: '/forgot-password', query: { redirect: destination } }"
           >
             {{ $t('auth.requestResetLink') }}

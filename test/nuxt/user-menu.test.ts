@@ -232,7 +232,75 @@ it('keeps the view and offers retry when neither the sign-out nor the session lo
   expect(signOut).toHaveBeenCalledOnce()
 })
 
-it('clears the account before leaving after a lost response and admits a new sign-in', async () => {
+it.each([false, true])('ignores a late sign-out after a change of identity (returns to A: %s)', async (returnsToFirstUser) => {
+  const firstAttempt = Promise.withResolvers<{ data: { success: true }, error: null }>()
+  const currentAttempt = Promise.withResolvers<{ error: { status: number } }>()
+  signOut.mockReturnValueOnce(firstAttempt.promise).mockReturnValueOnce(currentAttempt.promise)
+  const wrapper = await mountSuspended(ApplicationLayout, { attachTo: document.body, route: '/app/account' })
+  const trigger = wrapper.get('button[aria-haspopup="menu"]')
+
+  await trigger.trigger('click')
+  menuItem('Sign out').click()
+  await vi.waitFor(() => expect(signOut).toHaveBeenCalledOnce())
+  await vi.waitFor(() => expect(trigger.attributes('aria-expanded')).toBe('false'))
+
+  liveSession.value = observe(otherUser)
+  if (returnsToFirstUser) liveSession.value = observe(user)
+  await nextTick()
+  expect(wrapper.get('[data-slot="sidebar-footer"]').text()).toContain(returnsToFirstUser ? user.email : otherUser.email)
+  await trigger.trigger('click')
+  menuItem('Sign out').click()
+  await vi.waitFor(() => expect(signOut).toHaveBeenCalledTimes(2))
+
+  firstAttempt.resolve({ data: { success: true }, error: null })
+  await flushPromises()
+  expect(navigateDocument).not.toHaveBeenCalled()
+  expect(refetch).not.toHaveBeenCalled()
+  expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+  expect(wrapper.get('[role="status"]').text()).toBe('Signing out…')
+
+  currentAttempt.resolve({ error: { status: 403 } })
+  await vi.waitFor(() => expect(wrapper.get('[role="alert"]').text()).toContain('We couldn\'t confirm sign-out'))
+  expect(wrapper.get('[role="status"]').text()).toBe('')
+})
+
+it.each([
+  { outcome: 'guest', account: null },
+  { outcome: 'active session', account: user },
+])('waits for the replacement session read after a lost sign-out response ($outcome)', async ({ account }) => {
+  signOut.mockRejectedValueOnce(new TypeError('Connection lost after request'))
+  refetch.mockImplementationOnce(async () => {
+    liveSession.value = { ...observe(user), isRefetching: true }
+  })
+  const wrapper = await mountSuspended(ApplicationLayout, { attachTo: document.body, route: '/app/account' })
+  const trigger = wrapper.get('button[aria-haspopup="menu"]')
+  await trigger.trigger('click')
+  menuItem('Sign out').click()
+  await vi.waitFor(() => expect(refetch).toHaveBeenCalledOnce())
+  await flushPromises()
+
+  expect(wrapper.get('[role="status"]').text()).toBe('Signing out…')
+  expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+  await trigger.trigger('click')
+  expect(menuItem('Signing out…').getAttribute('aria-disabled')).toBe('true')
+
+  signedIn = account !== null
+  liveSession.value = observe(account)
+  if (account) {
+    await vi.waitFor(() => expect(wrapper.get('[role="alert"]').text()).toContain('We couldn\'t confirm sign-out'))
+    expect(menuItem('Sign out').getAttribute('aria-disabled')).toBeNull()
+    expect(wrapper.vm.$router.currentRoute.value.path).toBe('/app/account')
+  }
+  else {
+    await vi.waitFor(() => expect(wrapper.vm.$router.currentRoute.value.fullPath).toBe('/sign-in'))
+    expect(wrapper.find('[data-slot="sidebar-footer"]').exists()).toBe(false)
+  }
+  expect(signOut).toHaveBeenCalledOnce()
+  expect(refetch).toHaveBeenCalledOnce()
+  expect(navigateDocument).not.toHaveBeenCalled()
+})
+
+it('clears the account on confirmed session loss during sign-out and ignores its late response', async () => {
   const logout = Promise.withResolvers<never>()
   const save = Promise.withResolvers<{ data: { status: true }, error: null }>()
   signOut.mockReturnValueOnce(logout.promise)
@@ -261,14 +329,14 @@ it('clears the account before leaving after a lost response and admits a new sig
     await vi.waitFor(() => expect(signOut).toHaveBeenCalledOnce())
     signedIn = false
     liveSession.value = observe(null)
-    await nextTick()
-    expect(router.currentRoute.value.fullPath).toBe('/app/account?tab=profile')
+    expect(signal.aborted).toBe(true)
+    await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/sign-in'))
 
     logout.reject(new TypeError('Connection lost after request'))
-    await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/sign-in'))
-    expect(signal.aborted).toBe(true)
     save.resolve({ data: { status: true }, error: null })
     await flushPromises()
+    expect(refetch).not.toHaveBeenCalled()
+    expect(navigateDocument).not.toHaveBeenCalled()
     await vi.waitFor(() => expect(wrapper.find('input[name="email"]').exists()).toBe(true))
     expect(wrapper.text()).not.toContain(user.email)
     expect(wrapper.text()).not.toContain('Your name was saved.')

@@ -9,14 +9,14 @@ definePageMeta({
 const session = useClientSession()
 const user = computed(() => session?.value.data?.user)
 const canSave = computed(() => sessionStatus(session?.value) === 'authenticated')
-const editor = shallowRef(new AbortController())
+const editor = shallowRef({ controller: new AbortController(), revision: 0 })
 
 watch(() => user.value?.id, () => {
-  editor.value.abort()
-  editor.value = new AbortController()
+  editor.value.controller.abort()
+  editor.value = { controller: new AbortController(), revision: editor.value.revision + 1 }
 }, { flush: 'sync' })
 
-onScopeDispose(() => editor.value.abort())
+onScopeDispose(() => editor.value.controller.abort())
 </script>
 
 <template>
@@ -45,10 +45,10 @@ onScopeDispose(() => editor.value.abort())
     </dl>
     <AccountProfileForm
       v-if="user"
-      :key="user.id"
+      :key="editor.revision"
       :name="user.name"
       :can-save="canSave"
-      :signal="editor.signal"
+      :signal="editor.controller.signal"
     />
   </UiPageContainer>
 </template>

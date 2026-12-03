@@ -40,7 +40,9 @@ The `guest` middleware redirects signed-in visitors away from `/sign-in` and `/r
 
 The optional `redirect` query accepts a single local destination. `safeRedirect()` allows `/`, `/app` and `/app/account`, preserves valid query strings and fragments, and otherwise defaults to `/app`. The links between the credential screens preserve the validated destination.
 
-The user menu calls native `signOut` and locks duplicate submissions through any follow-up check. A native `success: true` response hides the private view and replaces the document with `/sign-in`, giving the new app instance a fresh session observer. An explicit rejection allows another sign-out attempt. After an uncertain response, the same observer refetches the session. Confirmed absence completes sign-out, and a failed lookup offers a retry of the read. Better Auth can clear the browser cookie after logging a database deletion failure, so verify database revocation by replaying the previous session against the protected endpoints.
+The user menu delegates native `signOut` to the layout, which blocks duplicate submissions through any follow-up check. A native `success: true` response hides the private view and replaces the document with `/sign-in`, giving the new app instance a fresh session observer. Confirmed absence during sign-out also takes the user to `/sign-in`. After an uncertain response, the observer refetches the session and the layout waits for the current read, including when a focus or cross-tab event replaces the original read. A failed lookup offers a retry of the read. An explicit rejection or a confirmed active session after the check allows another sign-out attempt.
+
+A confirmed identity change immediately frees the menu for the new account and discards results from the previous attempt. Better Auth can clear the browser cookie after logging a database deletion failure, so verify database revocation by replaying the previous session against the protected endpoints.
 
 ### Application layout
 
@@ -70,7 +72,7 @@ Recovery links land on `/reset-password`. The response uses `Cache-Control: priv
 
 The form calls native `updateUser`. A Better Auth [before hook](https://better-auth.com/docs/concepts/hooks#before-hooks) on `/update-user` accepts only `{ name }` and passes the normalized value to the endpoint. Invalid bodies rejected by the schema receive HTTP 400 `INVALID_PROFILE_UPDATE`. Better Auth derives the user from the session and retains its origin checks and native `{ status: true }` response.
 
-A rejected save keeps the draft. After the endpoint confirms success, Better Auth refreshes the session used by the form and menu. If that read fails, the form stays mounted with its save confirmation, and retry only repeats the read. A confirmed session loss or change of user discards the previous draft and aborts its pending request. Aborting a pending save in the browser leaves any write already applied by the server in place.
+A rejected save keeps the draft. After the endpoint confirms success, Better Auth refreshes the session used by the form and menu. If that read fails, the form stays mounted with its save confirmation, and retry only repeats the read. A confirmed session loss or change of user aborts pending saves and resets the editor, including when the observer returns to the original identity within the same render cycle. Aborting a pending save in the browser leaves any write already applied by the server in place.
 
 ## Configuration and initialization
 

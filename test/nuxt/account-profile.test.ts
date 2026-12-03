@@ -112,7 +112,7 @@ it('keeps the draft after a rejected save and retries only the session read afte
   expect(refetch).toHaveBeenCalledOnce()
 })
 
-it('discards a late save when the session changes to another user', async () => {
+it.each([false, true])('discards a late save when identity changes (returns to A: %s)', async (returnsToFirstUser) => {
   const pending = Promise.withResolvers<{ data: { status: true }, error: null }>()
   updateUser.mockReturnValueOnce(pending.promise)
   const wrapper = await mountAccount()
@@ -121,16 +121,20 @@ it('discards a late save when the session changes to another user', async () => 
   await vi.waitFor(() => expect(updateUser).toHaveBeenCalledTimes(1))
   const { signal } = updateUser.mock.calls[0]![0].fetchOptions
 
+  const oldForm = wrapper.get('form').element
   liveSession.value = liveUser(second)
-  await vi.waitFor(() => expect(wrapper.get<HTMLInputElement>('input[name="name"]').element.value).toBe(second.name))
+  if (returnsToFirstUser) liveSession.value = liveUser(first)
+  const currentUser = returnsToFirstUser ? first : second
   expect(signal.aborted).toBe(true)
+  await vi.waitFor(() => expect(wrapper.get<HTMLInputElement>('input[name="name"]').element.value).toBe(currentUser.name))
   pending.resolve({ data: { status: true }, error: null })
   await flushPromises()
 
   expect(refetch).not.toHaveBeenCalled()
-  expect(wrapper.get('main').text()).toContain('Not verified')
-  expect(wrapper.get('main').text()).toContain(second.email)
-  expect(wrapper.get('[data-slot="sidebar-footer"]').text()).toContain(second.name)
+  expect(wrapper.get('form').element).not.toBe(oldForm)
+  expect(wrapper.get('main').text()).toContain(currentUser.email)
+  expect(wrapper.get('main').text()).toContain(currentUser.emailVerified ? 'Verified' : 'Not verified')
+  expect(wrapper.get('[data-slot="sidebar-footer"]').text()).toContain(currentUser.name)
   expect(wrapper.text()).not.toContain('Your name was saved.')
 })
 

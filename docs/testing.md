@@ -26,7 +26,7 @@ The same project exercises the user menu outside the sidebar, its localized acti
 
 Profile tests cover the Unicode name limit, localized field errors and focus, draft retention and duplicate submissions. They also cover a confirmed save followed by a failed account read, a read-only retry that updates both the form and menu, and isolation from late responses after a session switches users.
 
-For a local browser check, sign in with a disposable verified account, reload `/account` and open `/account?tab=profile` in a second tab. Sign out from the first tab. Check that the second tab reaches sign-in with its return destination. Go back in the first tab and revisit Account, then reload. Each visit after sign-out should leave account data unavailable. Automated browser coverage belongs to [Phase 8](roadmap/roadmap.md#phase-8).
+For a local browser check, sign in with a disposable verified account, reload `/account` and open `/account?tab=profile` in a second tab. Sign out from the first tab. Check that the second tab reaches sign-in with its return destination. Go back in the first tab and revisit Account, then reload. Each visit after sign-out should leave account data unavailable. Automated browser coverage belongs to [Phase 9](roadmap/roadmap.md#phase-9).
 
 ## Email transport coverage
 
@@ -94,4 +94,4 @@ The separate Node e2e project uses `@nuxt/test-utils/e2e` to build and start a r
 
 Use a verified empty disposable database, apply the committed migrations, inspect core tables/constraints/indexes and Kit history, then run migrate again and confirm it is a no-op. Do not reset a branch from a populated parent and call that an empty replay. 
 
-For drift checks, use a disposable checkout: regenerate and format the auth schema as described in [database](database.md#auth-schema-and-generation), run `pnpm db:generate`, and inspect for unexpected schema or migration changes. Do not rewrite applied migrations or commit drift automatically. CI automation and browser coverage remain in [Phase 7](roadmap/roadmap.md#phase-7); real-provider/deployment acceptance belongs to [Phase 9](roadmap/roadmap.md#phase-9).
+For drift checks, use a disposable checkout: regenerate and format the auth schema as described in [database](database.md#auth-schema-and-generation), run `pnpm db:generate`, and inspect for unexpected schema or migration changes. Do not rewrite applied migrations or commit drift automatically. CI automation and browser coverage remain in [Phase 9](roadmap/roadmap.md#phase-9); real-provider/deployment acceptance belongs to [Phase 11](roadmap/roadmap.md#phase-11).

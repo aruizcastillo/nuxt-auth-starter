@@ -2,27 +2,25 @@
 
 This file describes remaining scope, dependencies and acceptance criteria. Current behavior lives in [authentication](../authentication.md), [database](../database.md), [testing](../testing.md) and [deployment](../deployment.md); setup lives in [README](../../README.md). Working instructions belong to [AGENTS.md](../../AGENTS.md).
 
-Phase numbers are retained for dependency references.
-
 ## Scope and acceptance
 
-- **Requirements:** Phases 4–11 cover the first version's email/password, verification, recovery, sessions and authorization, including mandatory security and quality outcomes. [Planned future work](#planned-future-work) and [planned maintenance](#planned-maintenance) are separate from first-version requirements and never gate production release.
-- **Agreed decisions:** preserve [Better Auth ownership](../decisions/001-better-auth.md), [Neon HTTP and transaction constraints](../decisions/002-neon-http.md), [disabled cookie caching](../decisions/003-cookie-cache-disabled.md), [versioned migrations](../decisions/004-versioned-migrations.md), [HTTP-boundary background execution](../decisions/005-background-tasks.md) and the explicit route, helper and policy contracts below. Simplifying an implementation recipe does not reopen these decisions. ADR 001's future linking policy applies only when the optional extension is implemented.
+- **Requirements:** Phases 4–12 cover the first version's email/password, verification, recovery, sessions and authorization, including mandatory security and quality outcomes. [Planned future work](#planned-future-work) and [planned maintenance](#planned-maintenance) are separate from first-version requirements and never gate production release.
+- **Agreed decisions:** preserve [Better Auth ownership](../decisions/001-better-auth.md), [Neon HTTP and transaction constraints](../decisions/002-neon-http.md), [disabled cookie caching](../decisions/003-cookie-cache-disabled.md), [versioned migrations](../decisions/004-versioned-migrations.md), [HTTP-boundary background execution](../decisions/005-background-tasks.md), server-side authorization and the [safe-return policy](../authentication.md#session-aware-navigation). Phase 6 replaces the duplicate account read. Phase 8 defines rendering and navigation for the reusable shell. ADR 001's future linking policy applies only when the optional extension is implemented.
 - **Technical proposals:** choices explicitly marked for evaluation remain open decisions. The [scope exclusions](#out-of-scope) apply throughout.
 
-Validation follows [testing scope](../testing.md#validation-scope). Tests accompany implementation and Phase 8 completes coverage and CI. Phase 10 owns real Preview, provider and serverless acceptance. All applicable Preview gates precede production promotion, and production smoke checks gate release acceptance.
+Validation follows [testing scope](../testing.md#validation-scope). Tests accompany implementation and Phase 9 completes coverage and CI. Phase 11 owns real Preview, provider and serverless acceptance. All applicable Preview gates precede production promotion, and production smoke checks gate release acceptance.
 
 <a id="phase-4"></a>
 
 ## Phase 4 — Email/password and server authorization
 
-The [credential baseline](../authentication.md) and [authorization and input contract](../authentication.md#custom-endpoint-authorization-and-input) define the starting point for Phase 5. [Phase 10](#phase-10) covers real email delivery and serverless acceptance.
+The [credential baseline](../authentication.md) and [authorization and input contract](../authentication.md#custom-endpoint-authorization-and-input) define the starting point for Phase 5. [Phase 11](#phase-11) covers real email delivery and serverless acceptance.
 
 <a id="phase-5"></a>
 
 ## Phase 5 — Client sessions and page access
 
-The [current-account endpoint](../authentication.md#current-account-endpoint-contract) and [session-aware navigation](../authentication.md#session-aware-navigation) provide the baseline for Phase 6. See [HTTP coverage](../testing.md#http-coverage) for the local acceptance boundary. Phase 8 adds automated browser coverage.
+Keep the same-origin Better Auth client, `auth` and `guest` navigation rules, allowlisted return destinations and access to verification and recovery with an existing session. The [current account projection](../authentication.md#current-account-endpoint-contract) and [SSR navigation lookup](../authentication.md#session-aware-navigation) describe the starting implementation. Phase 6 revises how the UI reads identity while retaining the [HTTP checks](../testing.md#http-coverage) for session validity and isolation.
 
 <a id="phase-6"></a>
 
@@ -30,46 +28,32 @@ The [current-account endpoint](../authentication.md#current-account-endpoint-con
 
 ### Goal
 
-Deliver localized, accessible authentication/account screens with meaningful behavioral coverage.
+Use the native Better Auth session throughout the account UI and finish the localized credential flows.
 
 ### Preconditions
 
-- Phases 4–5 server/session/navigation contracts pass locally. Preserve their routes, middleware and safe-return helper.
-- Screens use the existing shadcn-vue/Reka components, page container, toaster, vee-validate + Zod and i18n configuration.
+- Build on the existing credential, verification, recovery and display-name forms, shared Zod rules and localized field components. The [form tests](../testing.md#authentication-and-account-form-coverage) and [HTTP tests](../testing.md#http-coverage) establish which behaviors already have coverage.
+- Keep the existing page URLs during session consolidation. Phase 8 owns any change to the private route structure.
 
-### 3. Application shell and account management
+### 1. Consolidate session reads.
 
-The [application layout](../authentication.md#application-layout) provides the sidebar used by the following steps.
+- [ ] Have the guard, menu and editor consume the same native browser session already observed by `application.vue`. Retire the separate navigation boolean in `useNavigationSession` and the account read in `useCurrentAccount`. Use Better Auth’s request-scoped Nuxt integration on routes that still need session-aware SSR. Keep session tokens out of serialized page data.
+- [ ] Remove `GET /api/account`, `useCurrentAccount`, their Nuxt data key and the watchers and invalidations used to keep the reads in sync. Keep `requireSession(event)` available for protected server resources. Avoid a Pinia mirror, custom auth proxy or replacement profile endpoint.
+- [ ] Apply private CSR to the existing `/account` page so the layout and editor can consume the same browser session on direct load and navigation. Show a pending state until identity resolves. Redirect a confirmed guest with a validated return destination and offer retry on lookup failure.
 
-#### 3.3. Protected account screen and profile editing
+### 2. Preserve profile and sign-out behavior.
 
-The [profile edit contract](../authentication.md#profile-edits-through-better-auth) documents the protected account screen and its native display-name update.
+- [ ] Keep the sidebar, mobile navigation, presentational `UserMenu` and name-only `updateUser` form with its server-side allowlist. After a successful save, reflect the native session's name in both menu and editor. Retry a failed read without resubmitting a confirmed write.
+- [ ] Keep native sign-out, duplicate-submit protection and recovery from a lost response. Confirm an uncertain result through Better Auth before reporting success. On confirmed loss or identity change, discard the previous user's draft and ignore late responses, including on focus or cross-tab changes.
+- [ ] Adapt the existing menu, profile and HTTP tests as the duplicate read is removed. Retain guest denial, independent users, rejected writes and replay of expired or revoked cookies against native session and profile operations. Retire assertions specific to the deleted projection and personalized account HTML.
 
-#### 3.4. Sign-out and session consistency
+### 3. Complete form, locale and accessibility acceptance.
 
-The [session-aware navigation contract](../authentication.md#session-aware-navigation) documents native sign-out, recovery after an uncertain result and shared cleanup on session loss. [Authentication and account form coverage](../testing.md#authentication-and-account-form-coverage) and [HTTP coverage](../testing.md#http-coverage) describe the checks for navigation, expiry and revocation.
+- [ ] Check the existing forms against shared rules and authoritative endpoint validation, including password bounds and whitespace, name normalization and client-only password confirmation. Cover missing cases where invalid input bypasses the UI.
+- [ ] Verify localized pending, success and retry states for invalid credentials, unverified accounts, invalid or expired links, network failures, rate limits and uncertain email delivery. Keep drafts on recoverable errors, block duplicate mutations and keep passwords out of URLs and cleared after success.
+- [ ] Verify both configured locales on direct entry and after a language change, including translated errors with intact field values. Check labels, inline errors, announced status, first-invalid-field focus, keyboard submission, menu focus return, autofill and narrow viewports.
 
-### 4. Validate forms with authoritative server checks.
-
-- [ ] Keep safely shared rules in `shared/validation/auth.ts` and `shared/validation/profile.ts` where useful. Client and server rules agree, including documented password bounds and the chosen display-name constraint; passwords remain untransformed.
-- [ ] Integrate vee-validate/Zod with the existing field components, without an overlapping validation adapter.
-- [ ] Password confirmation is client-only and is not sent to auth endpoints. Map safe validation/auth codes to localized field/form errors; unknown failures remain generic and retryable.
-- [ ] Prove meaningful boundary rules, prevention of invalid submissions and authoritative rejection when client validation is bypassed.
-
-### 5. Provide usable pending, success and failure states.
-
-- [ ] Cover invalid credentials, unverified identity, invalid/expired links, network/server failure, rate limits and email-delivery uncertainty where relevant.
-- [ ] Block duplicate mutations, show progress and restore usable controls/focus after errors. Respect supported retry metadata without treating UI throttling as security enforcement.
-- [ ] Clear passwords after success/navigation and keep them out of URLs; preserve non-sensitive input on recoverable failures. Never report success when the native action returned an error.
-
-### 6. Localize and verify accessibility.
-
-- [ ] Maintain equivalent auth, account, navigation and error messages across configured locales. Preserve the [locale selection policy](../i18n.md#locale-selection) on direct entries to the auth and account pages.
-- [ ] Language changes update visible errors without losing form values; SSR language agrees with hydration and no translated state leaks between requests.
-- [ ] Provide associated labels/descriptions/errors, accessible submit status, visible focus and first-invalid-field focus. Inline errors remain usable without toasts; preserve primitive keyboard/focus behavior.
-- [ ] Verify keyboard submission and tab order, menu dismissal and focus return, autofill and password managers, and narrow viewports in each configured locale. Fix discovered usability and accessibility failures.
-
-### 7. Handle repeated registration attempts.
+### 4. Handle repeated registration attempts.
 
 - [ ] Preserve Better Auth's native email/password registration flow and mandatory email verification.
 - [ ] Handle registration attempts according to the existing account state:
@@ -81,10 +65,10 @@ The [session-aware navigation contract](../authentication.md#session-aware-navig
 - [ ] Return equivalent public responses regardless of account existence or verification status.
 - [ ] Reuse the existing email delivery, localization and background execution contracts.
 - [ ] Cover all three registration scenarios and email-delivery failures with meaningful HTTP tests.
-- [ ] Document the resulting behavior in `docs/authentication.md`.
 
 ### Cross-flow acceptance
 
+- [ ] Update [authentication](../authentication.md) and [testing](../testing.md) with the implemented session, profile, sign-out and repeated-registration behavior.
 - [ ] Relevant form, runtime and HTTP checks cover registration → fixture verification → credential sign-in → profile edit → sign-out, and recovery → new-password sign-in with prior sessions revoked.
 
 <a id="phase-7"></a>
@@ -93,17 +77,17 @@ The [session-aware navigation contract](../authentication.md#session-aware-navig
 
 ### Goal
 
-Establish an updated, secure framework baseline and prepare the starter for Nuxt 5 and Nitro 3 before extending automated coverage and establishing CI gates.
+Establish an updated, secure framework baseline and prepare the starter for Nuxt 5 and Nitro 3 before applying the rendering conventions across the starter.
 
 ### Preconditions
 
-- Phase 6 implementation and acceptance checks are complete.
+- Phase 6 session consolidation and UI acceptance are complete on the current baseline. Review the dependency upgrade separately so regressions can be attributed to it.
 
 ### 1. Update framework dependencies.
 
-- [ ] Upgrade Nuxt to 4.7.1, Nitro to 2.14 and `@nuxtjs/i18n` to 10.7.0.
+- [ ] Review the planned Nuxt 4.7.1, Nitro 2.14 and `@nuxtjs/i18n` 10.7.0 targets against upstream fixes and module support at implementation time. Adopt compatible stable releases on the Nuxt 4 / Nitro 2 line.
 - [ ] Review upstream security fixes, breaking changes and deprecated APIs.
-- [ ] Verify compatibility with existing modules, development tooling and test infrastructure.
+- [ ] Verify Better Auth, the Drizzle adapter, i18n and Nuxt Test Utils against the updated runtime.
 
 ### 2. Evaluate Nitro 3 and Nuxt 5 compatibility.
 
@@ -119,18 +103,41 @@ Establish an updated, secure framework baseline and prepare the starter for Nuxt
 - [ ] Verify automatic Node.js 24 runtime selection on Vercel and remove the explicit runtime override if redundant.
 - [ ] Evaluate Nitro 3's native `waitUntil` integration on Vercel and its implications for the existing email background execution boundary.
 - [ ] Remove compatibility workarounds that are no longer required by the adopted runtime.
-- [ ] Preserve ADR 005 and the background-task acceptance requirements in Phase 10.
+- [ ] Preserve ADR 005 and the background-task acceptance requirements in Phase 11.
 
 ### 4. Validate and document the upgraded baseline.
 
 - [ ] Run lint, typecheck, existing automated tests and production compilation.
-- [ ] Verify authentication flows, session consistency, SSR, hydration, protected navigation, email delivery and locale selection.
+- [ ] Verify native session flows, public SSR and hydration, private CSR navigation, email delivery and locale selection.
 - [ ] Preserve the existing authentication, database, authorization and email delivery contracts.
 - [ ] Update affected documentation, recording the adopted runtime, compatibility decisions and remaining migration limitations.
 
 <a id="phase-8"></a>
 
-## Phase 8 — Tests and CI gates
+## Phase 8 — Application architecture and rendering
+
+### Goal
+
+Provide a reusable public site and private application shell around one Better Auth session.
+
+### Preconditions
+
+- The account flow uses the consolidated session from Phase 6 and the stable framework baseline from Phase 7.
+
+### 1. Define route and rendering conventions.
+
+- [ ] Serve indexable public content with SSR, or prerender where the same HTML can serve all visitors under the [locale policy](../i18n.md#locale-selection). Use Nuxt route rules for the private CSR area. Initial private HTML and payloads contain no identity or session data.
+- [ ] Decide whether the private area needs a URL prefix and how to render sign-in, registration, verification and recovery. Preserve existing links, callbacks, safe returns, token protection and guest-only behavior where applicable. Keep verification and recovery usable with an active session.
+- [ ] Check public metadata and sitemap entries against the selected routes. Exclude private and authentication pages from the public sitemap.
+
+### 2. Reuse the application layout.
+
+- [ ] Compose private navigation with the existing application layout, sidebar and user menu. Let a derived project adapt the links while sharing one account and sign-out action. Keep public navigation independent of private data.
+- [ ] Verify direct entry, refresh, pending and failed session lookup, sign-in return and sign-out/back in both locales. Protected operations must independently validate the session and enforce ownership even when page middleware is bypassed.
+
+<a id="phase-9"></a>
+
+## Phase 9 — Tests and CI gates
 
 ### Goal
 
@@ -139,19 +146,19 @@ Close remaining coverage gaps, add browser tests, automate migration reproducibi
 ### Preconditions
 
 - Existing test projects, ignored `.env.test`, target guard, fixtures and real HTTP coverage are documented in [testing](../testing.md).
-- Phases 4–6 have implementation coverage; remaining gaps and browser tooling are pending here.
+- Phases 4–8 establish the auth flows and public/private rendering contracts. Browser tooling and remaining coverage gaps are pending here.
 
 ### 1. Close unit, runtime and integration coverage gaps.
 
-- [ ] Inventory actual coverage against Phases 4–6 and add missing cases, reusing existing projects and email-provider fixtures. Cover settings/validation/redirect boundaries, credential failures, session errors, verification/reset policy, ownership and profile updates.
-- [ ] Exercise real handlers, migrated data and independent users/cookies where authority depends on them. Include concurrent SSR isolation, forged identity/selector input and protection against unintended cross-user updates.
-- [ ] Coverage uses the real authorization/session boundaries without production test bypasses or sensitive snapshots/artifacts. Provider fixtures remain distinct from Phase 10's real-provider acceptance.
+- [ ] Inventory actual coverage against Phases 4–8 and add missing cases, reusing existing projects and email-provider fixtures. Cover settings/validation/redirect boundaries, credential failures, session errors, verification/reset policy, ownership and profile updates.
+- [ ] Exercise real handlers, migrated data and independent users/cookies where authority depends on them. Verify rejection of forged identity/selector input, isolation of any session-aware SSR responses and protection against cross-user writes.
+- [ ] Coverage uses the real authorization/session boundaries without production test bypasses or sensitive snapshots/artifacts. Provider fixtures remain distinct from Phase 11's real-provider acceptance.
 
 ### 2. Add real browser coverage.
 
 - [ ] Add compatible Playwright tooling with one supported Nuxt integration, the planned `test:browser` command and `test/browser/` cases. Happy-dom does not establish browser hydration or accessibility.
 - [ ] Run against a production-built server with isolated settings and reliable startup/teardown. Cover protected direct loads/refresh, sign-in/safe redirects, sign-out/back, cross-tab expiry/revocation and recovery links with an existing session.
-- [ ] Fail on hydration/page errors and private-data leakage across users or into guest HTML. Cover forms, labels, invalid-field focus and keyboard submission in each configured locale.
+- [ ] Verify public hydration and private CSR startup. Fail on page errors, identity in initial private HTML/payloads or stale account content across users. Cover forms, labels, invalid-field focus and keyboard submission in each configured locale.
 - [ ] Keep browser traces and failure artifacts free of credentials/tokens and apply short retention.
 
 ### 3. Automate empty-database migration and drift checks.
@@ -168,23 +175,23 @@ Close remaining coverage gaps, add browser tests, automate migration reproducibi
 - [ ] Configure required merge/deployment checks. Keep untrusted contribution checks secret-free and protected integration credentials inaccessible to unreviewed code.
 - [ ] `docs/testing.md` describes the final commands, infrastructure prerequisites and manual acceptance boundaries.
 
-<a id="phase-9"></a>
+<a id="phase-10"></a>
 
-## Phase 9 — Security and operational readiness
+## Phase 10 — Security and operational readiness
 
 ### Goal
 
-Close security gaps, select a justified serverless abuse-control strategy and prepare operational procedures. All security outcomes are mandatory; checks requiring the deployed delivery path are accepted in Phase 10.
+Close security gaps, select a justified serverless abuse-control strategy and prepare operational procedures. All security outcomes are mandatory; checks requiring the deployed delivery path are accepted in Phase 11.
 
 ### Preconditions
 
-- Phases 4–8 provide the implemented flows and automated coverage under review. Real-host acceptance follows in Phase 10.
+- Phases 4–9 provide the implemented flows and automated coverage under review. Real-host acceptance follows in Phase 11.
 
 ### 1. Enforce origin, cookie, CSRF and redirect protections.
 
 - [ ] Restrict trusted origins to controlled canonical hosts, without reflecting arbitrary host/forwarded headers or trusting all Vercel projects.
 - [ ] Preserve Better Auth origin/CSRF checks and verify allowed/foreign/missing-origin and relevant Fetch Metadata behavior against supported rules. Keep appropriate Secure/HttpOnly/SameSite and host/path scope; no speculative cross-subdomain relaxation.
-- [ ] Cover redirect attacks and verification/recovery link integrity. Phase 10 confirms cookies and link behavior over real HTTPS.
+- [ ] Cover redirect attacks and verification/recovery link integrity. Phase 11 confirms cookies and link behavior over real HTTPS.
 
 ### 2. Evaluate and verify serverless authentication rate limiting.
 
@@ -192,7 +199,7 @@ Close security gaps, select a justified serverless abuse-control strategy and pr
 - [ ] **Decision to review:** evaluate Better Auth's supported storage and applicable hosting controls for concurrency correctness, failure behavior, latency, operating cost and maintenance. Database storage on Neon is a candidate, not a preselected requirement; additional infrastructure remains subject to the scope exclusions.
 - [ ] Verify actual rule matching, trustworthy proxy/IP identity, IPv4/IPv6 and shared-IP behavior. Caller-controlled forwarded headers must not enable bypass.
 - [ ] Prove concurrent attempts are counted correctly across independent instances, excessive requests receive 429/retry guidance, windows expire, and storage/control failures have understood behavior. Document expected growth/maintenance for the chosen approach.
-- [ ] If the choice changes auth schema, generate/review a new versioned migration through the existing workflow. A rate-limit table/migration is conditional on that choice, not a prerequisite by itself. Phase 10 verifies enforcement through deployed function requests; unresolved enforcement failures block production.
+- [ ] If the choice changes auth schema, generate/review a new versioned migration through the existing workflow. A rate-limit table/migration is conditional on that choice, not a prerequisite by itself. Phase 11 verifies enforcement through deployed function requests; unresolved enforcement failures block production.
 
 ### 3. Prevent enumeration and stale-session access.
 
@@ -204,25 +211,25 @@ Close security gaps, select a justified serverless abuse-control strategy and pr
 
 ### 4. Prevent personalized data leakage through caching.
 
-- [ ] Exclude auth routes, `/api/account` and personalized pages from prerendering and shared ISR/SWR/response caches. Enforce private no-store behavior on auth endpoints and personalized responses, including redirects and errors; `Vary: Cookie` alone is insufficient.
-- [ ] Preserve public static-asset caching and post-sign-out removal of stale account content. Phase 10 verifies sequential user A → guest → user B requests through the actual deployed cache path.
+- [ ] Keep session-dependent responses and token-bearing auth pages out of prerendering and shared ISR/SWR/response caches. Enforce private no-store behavior on auth endpoints and personalized responses, including redirects and errors; `Vary: Cookie` alone is insufficient.
+- [ ] Preserve public static-asset caching and post-sign-out removal of stale account content. Phase 11 verifies sequential user A → guest → user B requests through the actual deployed cache path.
 
 ### 5. Protect secrets and sensitive data in responses, links and logs.
 
 - [ ] Keep intended minimal user projections and Better Auth's supported client contract; never serialize raw credential/account records. Redact cookies, authorization, database URLs, passwords, provider keys and token-bearing bodies/queries from errors and logs.
 - [ ] Use safe event/error identifiers for diagnostics. Keep credential-bearing verification/reset links out of referrers with `Referrer-Policy: no-referrer` on those screens and avoid unnecessary third-party requests there.
-- [ ] Review test artifacts and reporting paths as well as application output. Phase 10 confirms sanitized failures in deployed/provider logs with controlled data.
+- [ ] Review test artifacts and reporting paths as well as application output. Phase 11 confirms sanitized failures in deployed/provider logs with controlled data.
 
 ### 6. Prepare the operational runbook.
 
 - [ ] Document ownership, safe storage, rotation and verification for auth, database and email secrets in `docs/deployment.md`, without secret values. Verify supported auth-secret rotation and effects on sessions and verification/recovery links; require reauthentication or fresh links where necessary.
-- [ ] Describe database restore-to-new-target/cutover, schema/history/user/session checks and responsible roles. Phase 10 records actual provider retention/recovery capabilities; a full recovery rehearsal remains out of scope.
+- [ ] Describe database restore-to-new-target/cutover, schema/history/user/session checks and responsible roles. Phase 11 records actual provider retention/recovery capabilities; a full recovery rehearsal remains out of scope.
 - [ ] Define failed migration/deployment handling: stop rollout, identify the compatible application/schema pair, preserve history, prefer forward correction and roll back code only when schema-compatible. No automatic destructive reverse SQL.
 - [ ] Include email outages, safe diagnostic IDs, resend/recovery guidance and credential compromise response, using existing operational facilities; the deployment owner reviews the runbook.
 
-<a id="phase-10"></a>
+<a id="phase-11"></a>
 
-## Phase 10 — Vercel and Neon deployment
+## Phase 11 — Vercel and Neon deployment
 
 ### Goal
 
@@ -230,8 +237,8 @@ Own real-infrastructure acceptance: isolated Preview, external providers, releas
 
 ### Preconditions and gates
 
-- A controlled Preview may be prepared earlier as its features/controls become available; it does not require Phase 9's deployed acceptance to have passed already.
-- Final Preview acceptance requires Phases 4–9 implementation, automated gates and runbook preparation. Production promotion requires all applicable Preview/provider/security checks below, including previously deferred email lifecycle acceptance.
+- A controlled Preview may be prepared earlier as its features/controls become available; it does not require Phase 10's deployed acceptance to have passed already.
+- Final Preview acceptance requires Phases 4–10 implementation, automated gates and runbook preparation. Production promotion requires all applicable Preview/provider/security checks below, including previously deferred email lifecycle acceptance.
 - Obtain controlled Vercel/Neon targets, domain/DNS access, authorized Resend sender and test mailboxes/accounts. Verify current platform support for the repository's runtime/tooling at deployment time.
 
 ### 1. Configure isolated environments.
@@ -258,14 +265,14 @@ Own real-infrastructure acceptance: isolated Preview, external providers, releas
 - [ ] On the tested commit, complete registration → real verification → sign-in → account refresh/edit → sign-out, and recovery → new sign-in with all prior sessions revoked.
 - [ ] Introduce and verify any required localized HTTP-boundary serverless bridge, then confirm real Resend receipt, correct usable links and background completion after HTTP response and sanitized rejection/failure reporting, as specified in [background-task acceptance](../deployment.md#background-tasks). Verify function budget/serverless lifetime limits; `waitUntil` does not promise durable delivery.
 - [ ] Verify deployed origins/CSRF, HTTPS cookies, safe redirects, anonymous/cross-user denial, credential verification and rate limiting across function requests with trustworthy IP handling.
-- [ ] Check shared-cache isolation using independent identities through the delivery path, private headers on personalized responses/errors, SSR refresh/navigation and no hydration/private-payload leakage. Include both locales and keyboard/mobile smoke checks.
+- [ ] Check shared-cache isolation using independent identities through the delivery path, private headers on personalized responses/errors, public SSR/hydration and private CSR on direct entry and refresh. Check that initial private HTML and payloads carry no user data. Include both locales and keyboard/mobile smoke checks.
 - [ ] Inspect deployed configuration/database/email error paths for actionable sanitized records, keeping tokens, credentials and sensitive data out of provider/application logs and test artifacts.
 
 ### 5. Promote production and run environment-specific smoke checks.
 
 - [ ] Release the exact passing commit only after migration and Preview/CI gates succeed. Reconfirm production origins, credentials and email links rather than implicitly inheriting Preview settings.
 - [ ] Verify public home, protected direct load/refresh, profile edit and sign-out with controlled production data; complete real verification/recovery and credential sign-in on the production domain.
-- [ ] Check representative locale/mobile rendering, hydration, secure cookies and private response headers. Remove only owned disposable test data; follow the compatible rollback/forward-fix runbook on required failures.
+- [ ] Check representative locale/mobile rendering, public hydration, private session startup, secure cookies and private response headers. Remove only owned disposable test data; follow the compatible rollback/forward-fix runbook on required failures.
 
 ### 6. Confirm operational readiness against the actual deployment.
 
@@ -273,9 +280,9 @@ Own real-infrastructure acceptance: isolated Preview, external providers, releas
 - [ ] Locate the last compatible application release and migration records. Confirm rotation/outage procedures and the distinction between application rollback and database restore are usable by the deployment owner.
 - [ ] Associate passing automated and Preview/production acceptance evidence with the released commit, including migrations, environment isolation, provider delivery and serverless/security outcomes. Unresolved required failures block release acceptance.
 
-<a id="phase-11"></a>
+<a id="phase-12"></a>
 
-## Phase 11 — Documentation and reusable-starter cleanup
+## Phase 12 — Documentation and reusable-starter cleanup
 
 ### Goal
 
@@ -283,7 +290,7 @@ Make setup reproducible from a clean clone, finish canonical documentation and r
 
 ### Preconditions
 
-- Phases 4–10 have implementation and acceptance evidence; this phase closes remaining documentation/cleanup gaps.
+- Phases 4–11 have implementation and acceptance evidence; this phase closes remaining documentation/cleanup gaps.
 
 ### 1. Finish the setup and topic documentation.
 
@@ -295,27 +302,27 @@ Make setup reproducible from a clean clone, finish canonical documentation and r
 ### 2. Clean reusable starter content.
 
 - [ ] Replace obsolete homepage/header examples and placeholder branding with neutral localized starter guidance and working navigation. Review title/description/logo/favicon/footer without rebuilding the design system or moving tool-owned files.
-- [ ] Remove hardcoded deployment domains from sitemap/robots or use the implemented origin configuration. Private/auth/recovery routes do not belong in a public sitemap; robots rules are not authorization.
+- [ ] Remove hardcoded deployment domains from sitemap/robots or use the implemented origin configuration. Verify the Phase 8 sitemap against the release routes.
 - [ ] Remove obsolete probes, route shells, stale examples and demonstrated unused code while retaining intentional components. Check tracked app/docs/config for secrets, private addresses, obsolete variables and deployment-specific values; use placeholders or separate operational notes where appropriate.
 
 ### 3. Verify reproducibility from a clean clone.
 
 - [ ] In a disposable clean checkout without inherited environment/generated files, follow the documented supported setup and apply committed migrations to an empty isolated target. Prove first sign-in, account editing, recovery and sign-out without manual database changes.
-- [ ] Documented validation discovers real tests and produces the required migration, browser and compilation evidence from the clean checkout, reusing applicable Phase 8/10 evidence.
-- [ ] Confirm the documented deployment path is reproducible from a clean checkout. This can be the same clean checkout used for Phase 10 Preview acceptance; repeat a deployment/provider check only if missing evidence or subsequent changes require it.
+- [ ] Documented validation discovers real tests and produces the required migration, browser and compilation evidence from the clean checkout, reusing applicable Phase 9/11 evidence.
+- [ ] Confirm the documented deployment path is reproducible from a clean checkout. This can be the same clean checkout used for Phase 11 Preview acceptance; repeat a deployment/provider check only if missing evidence or subsequent changes require it.
 - [ ] Verify secret/generated files remain ignored, setup leaves no unexplained tracked changes and only owned disposable validation resources are cleaned up.
 
 ## Dependency chain
 
-Foundation and server authorization contract (Phases 1–4) → client sessions/page access (5) → email/password/account UI (6) → framework upgrade and compatibility (7) → coverage/CI (8) → security controls/runbook (9) → final Preview acceptance and production release (10) → reproducibility/cleanup (11).
+Foundation and server authorization contract (Phases 1–4) → client sessions/page access (5) → email/password/account UI (6) → framework upgrade and compatibility (7) → public/private rendering and shell (8) → coverage/CI (9) → security controls/runbook (10) → final Preview acceptance and production release (11) → reproducibility/cleanup (12).
 
-Preview provisioning/provider acceptance may begin before Phase 9 is complete. Phase 9 prepares controls/runbooks; Phase 10 accepts them in the deployed environment. Phase 11 may share Phase 10's clean-checkout deployment evidence.
+Preview provisioning/provider acceptance may begin before Phase 10 is complete. Phase 10 prepares controls/runbooks; Phase 11 accepts them in the deployed environment. Phase 12 may share Phase 11's clean-checkout deployment evidence.
 
 ## Definition of done
 
-- [ ] Email/password, verification, recovery and sign-out meet Phase 4/6 contracts with real email/deployment acceptance in Phase 10.
+- [ ] Email/password, verification, recovery and sign-out meet Phase 4/6 contracts with real email/deployment acceptance in Phase 11.
 - [ ] Protected APIs enforce validated sessions and ownership independently of page middleware; reset/sign-out/expiry revoke access authoritatively.
-- [ ] SSR, hydration, refresh/navigation, safe redirects and cross-user/cache isolation meet Phases 5/8/9 acceptance.
+- [ ] Public SSR or prerendering, hydration, private CSR startup, safe redirects and cross-user/cache isolation meet Phases 8–11 acceptance.
 - [ ] Forms are validated, localized, accessible and handle expected failures.
 - [ ] Committed migrations reproduce an empty database without drift; dependent releases follow controlled migration ordering.
 - [ ] Required lint, typecheck, meaningful tests/browser checks and production compilation evidence pass in CI.
@@ -326,7 +333,7 @@ Preview provisioning/provider acceptance may begin before Phase 9 is complete. P
 
 ### Optional Google OAuth and account linking
 
-This planned extension is outside the mandatory scope of the first version. It does not block Phases 4–11, their Definition of done or publication. No Google-specific module, runtime settings, UI or integration tests are currently included; implementation and real validation remain future work.
+This planned extension is outside the mandatory scope of the first version. It does not block Phases 4–12, their Definition of done or publication. No Google-specific module, runtime settings, UI or integration tests are currently included; implementation and real validation remain future work.
 
 - Compose Google through native Better Auth `socialProviders`, preserving the existing identity/session/authorization boundaries without an architecture redesign, provider registry or mirrored auth state. Keep settings/validation in the owning integration, require both private credentials only when configured, and request only normal identity scopes, without offline access or unrelated permissions.
 - Preserve native account linking for trustworthy identities with Better Auth's verification/trust safeguards ([ADR 001](../decisions/001-better-auth.md)). Authentication methods remain accounts, not provider fields on users. Evaluate provider email guarantees independently of credential verification; absent/unverified claims and unsafe same-email collisions must not grant unintended access or change the global session requirement.
@@ -349,6 +356,7 @@ The following capabilities and operational activities are excluded from the star
 
 - Organizations, multi-tenancy, invitations, roles and permission-management frameworks.
 - Billing, subscriptions, dashboards and application-specific CRUD.
+- Superneat is a derived modular monolith with one shared session and shell. Module routes and landings, discovery, activation, favorites and per-user module preferences belong to that product. Cross-application SSO and a module registry are outside starter scope.
 - MFA, passkeys, additional OAuth providers and advanced account-management UI.
 - Redis, queues, caching infrastructure, uploads and realtime features without a concrete need.
 - A custom email-template platform, analytics suite or elaborate design system.

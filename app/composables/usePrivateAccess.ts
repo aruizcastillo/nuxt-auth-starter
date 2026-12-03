@@ -1,40 +1,45 @@
 import { authClient } from '~/lib/auth-client'
 import { hasSessionMiddleware, sessionStatus, signInLocation } from '~/lib/session-access'
 
+type SignOutAttempt = {
+  operationId: symbol
+  phase: 'requesting' | 'confirming'
+}
+
 export function usePrivateAccess() {
   const session = useClientSession()
   const nuxtApp = useNuxtApp()
   const router = useRouter()
   const status = computed(() => sessionStatus(session?.value))
   const user = computed(() => session?.value.data?.user)
-  const activeSignOut = shallowRef<{ id: symbol, confirming: boolean }>()
+  const activeSignOut = shallowRef<SignOutAttempt>()
   const signingOut = computed(() => activeSignOut.value !== undefined)
   const signOutError = ref<'rejected' | 'uncertain'>()
-  const departure = shallowRef<symbol>()
-  const leaving = computed(() => departure.value !== undefined)
+  const pendingNavigation = shallowRef<symbol>()
+  const leaving = computed(() => pendingNavigation.value !== undefined)
 
   onScopeDispose(() => {
     activeSignOut.value = undefined
-    departure.value = undefined
+    pendingNavigation.value = undefined
   })
 
-  watch(() => user.value?.id, (id) => {
+  watch(() => user.value?.id, (userId) => {
     // An absent session can complete a pending sign-out.
-    if (!id) return
+    if (!userId) return
     activeSignOut.value = undefined
     signOutError.value = undefined
-    departure.value = undefined
+    pendingNavigation.value = undefined
   }, { flush: 'sync' })
 
-  async function leave(destination?: string, confirmedSignOut = false) {
+  async function redirectToSignIn(destination?: string, reloadDocument = false) {
     if (leaving.value) return
-    const navigation = Symbol()
-    departure.value = navigation
+    const navigationId = Symbol()
+    pendingNavigation.value = navigationId
     await nextTick()
-    if (departure.value !== navigation) return
+    if (pendingNavigation.value !== navigationId) return
     await nuxtApp.runWithContext(() => navigateTo(destination ? signInLocation(destination) : '/sign-in', {
       replace: true,
-      external: confirmedSignOut,
+      external: reloadDocument,
     }))
   }
 
@@ -42,15 +47,16 @@ export function usePrivateAccess() {
     if (state === 'guest') {
       if (attempt || signOutError.value === 'uncertain') {
         activeSignOut.value = undefined
-        return leave()
+        return redirectToSignIn()
       }
-      if (hasSessionMiddleware(route.meta.middleware, 'auth')) return leave(route.fullPath)
+      if (!hasSessionMiddleware(route.meta.middleware, 'auth')) return
+      return redirectToSignIn(route.fullPath)
     }
 
-    if (attempt?.confirming && state !== 'pending') {
-      signOutError.value = state === 'authenticated' ? 'rejected' : 'uncertain'
-      activeSignOut.value = undefined
-    }
+    if (attempt?.phase !== 'confirming' || state === 'pending') return
+
+    signOutError.value = state === 'authenticated' ? 'rejected' : 'uncertain'
+    activeSignOut.value = undefined
   }, { immediate: true })
 
   async function refetch() {
@@ -59,18 +65,18 @@ export function usePrivateAccess() {
 
   async function signOut() {
     if (!user.value || status.value === 'guest' || signingOut.value || leaving.value) return
-    const id = Symbol()
-    activeSignOut.value = { id, confirming: false }
+    const operationId = Symbol()
+    activeSignOut.value = { operationId, phase: 'requesting' }
 
     if (signOutError.value !== 'uncertain') {
       signOutError.value = undefined
       const result = await authClient.signOut({ fetchOptions: { retry: 0 } }).catch(() => undefined)
-      if (activeSignOut.value?.id !== id) return
+      if (activeSignOut.value?.operationId !== operationId) return
 
       if (!result?.error && result?.data?.success === true) {
         // The native refresh can still expose the previous identity after sign-out succeeds.
         activeSignOut.value = undefined
-        return leave(undefined, true)
+        return redirectToSignIn(undefined, true)
       }
       if (result?.error?.status && result.error.status >= 400 && result.error.status < 500) {
         signOutError.value = 'rejected'
@@ -81,7 +87,7 @@ export function usePrivateAccess() {
 
     await refetch().catch(() => undefined)
     // A replacement native read can still be active after this promise resolves.
-    if (activeSignOut.value?.id === id) activeSignOut.value = { id, confirming: true }
+    if (activeSignOut.value?.operationId === operationId) activeSignOut.value = { operationId, phase: 'confirming' }
   }
 
   return { user, status, refetch, signingOut, signOutError, leaving, signOut }

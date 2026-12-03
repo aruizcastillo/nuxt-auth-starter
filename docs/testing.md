@@ -42,6 +42,8 @@ Start the compiled server on loopback with the [disposable database](#test-targe
 
 This matrix passed in Chromium on 2026-12-03 against the local production `node-server` build, with real Better Auth sessions on the disposable Neon branch and email intercepted by the fixture. The permanent browser suite and deployed cache checks belong to [Phase 9](roadmap/roadmap.md#phase-9) and [Phase 11](roadmap/roadmap.md#phase-11), respectively.
 
+For profile and sign-out changes, open Account on desktop and in the mobile sidebar. Save a display name on desktop and verify that the editor and user menu show the updated name. Leave a new draft in that tab and sign out from the mobile menu in the other tab. Return to the desktop tab and check that its draft and private content are gone. Reload the independent user's Account page to confirm their session remains active.
+
 ## Email transport coverage
 
 `test/unit/resend.test.ts` exercises the isolated Resend sender with an injected fetch function and native `Response` objects. It covers acceptance and payload shape, configurable sender, malformed JSON and success schemas, key/permission errors, sender rejection, HTTP 429, provider failures, network errors, sanitized exceptions and absence of automatic retries/logging. Two tests exercise the real ten-second abort deadline while waiting for headers or consuming a stalled body. No emails are sent and no Resend credentials or database are needed for these tests. Run `pnpm test:run --project unit`.

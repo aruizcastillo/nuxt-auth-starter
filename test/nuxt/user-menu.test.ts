@@ -365,6 +365,23 @@ it('clears the account on confirmed session loss during sign-out and ignores its
   }
 })
 
+it('treats a guest snapshot published alongside a sign-out rejection as a completed sign-out', async () => {
+  const pending = Promise.withResolvers<{ error: { status: number } }>()
+  signOut.mockReturnValueOnce(pending.promise)
+  const wrapper = await mountSuspended(ApplicationLayout, { attachTo: document.body, route: '/app/account?tab=profile' })
+  await wrapper.get('button[aria-haspopup="menu"]').trigger('click')
+  menuItem('Sign out').click()
+  await vi.waitFor(() => expect(signOut).toHaveBeenCalledOnce())
+
+  pending.resolve({ error: { status: 403 } })
+  queueMicrotask(() => {
+    liveSession.value = observe(null)
+  })
+
+  await vi.waitFor(() => expect(wrapper.vm.$router.currentRoute.value.fullPath).toBe('/sign-in'))
+  expect(refetch).not.toHaveBeenCalled()
+})
+
 it('uses the same exit when the native observer detects expiry outside sign-out', async () => {
   const wrapper = await mountSuspended(App, { route: '/app/account?tab=profile' })
   await vi.waitFor(() => expect(wrapper.find('input[name="name"]').exists()).toBe(true))

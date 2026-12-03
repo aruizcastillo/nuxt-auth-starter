@@ -66,9 +66,9 @@ See the [hybrid rendering checks](../testing.md#hybrid-rendering-checks) for the
 
 ### 2. Preserve profile and sign-out behavior.
 
-- [ ] Keep the sidebar, mobile navigation, presentational `UserMenu` and name-only `updateUser` form with its server-side allowlist. After a successful save, reflect the native session's name in both menu and editor. Retry a failed read without resubmitting a confirmed write.
-- [ ] Keep native sign-out, duplicate-submit protection and recovery from a lost response. Confirm an uncertain result through Better Auth before reporting success. On confirmed loss or identity change, discard the previous user's draft and ignore late responses, including on focus or cross-tab changes.
-- [ ] Adapt the existing menu, profile and HTTP tests as the duplicate read is removed. Retain guest denial, independent users, rejected writes and replay of expired or revoked cookies against native session and profile operations. Retire assertions specific to the deleted projection and personalized account HTML.
+- [x] Keep the sidebar, mobile navigation, presentational `UserMenu` and name-only `updateUser` form with its server-side allowlist. After a successful save, reflect the native session's name in both menu and editor. Retry a failed read without resubmitting a confirmed write.
+- [x] Keep native sign-out, duplicate-submit protection and recovery from a lost response. Confirm an uncertain result through Better Auth before reporting success. On confirmed loss or identity change, discard the previous user's draft and ignore late responses, including on focus or cross-tab changes.
+- [x] Adapt the existing menu, profile and HTTP tests as the duplicate read is removed. Retain guest denial, independent users, rejected writes and replay of expired or revoked cookies against native session and profile operations. Retire assertions specific to the deleted projection and personalized account HTML.
 
 ### 3. Complete form, locale and accessibility acceptance.
 

@@ -43,13 +43,13 @@ Use `z.literal(0)` to validate `event.url.searchParams.size`. Nuxt 4.6.1's parse
 
 ### Session-aware navigation
 
-This section describes the current implementation. The planned route and session changes are tracked in [Phase 6.1](roadmap/roadmap.md#phase-6-1).
+The home and credential pages are prerendered. `/app` and `/app/account` render in the browser. Direct requests receive a generic document, and Nitro still authorizes protected API requests independently of page navigation.
 
-The same-origin Vue client uses Better Auth's [`useSession(useFetch)` integration](https://better-auth.com/docs/integrations/nuxt#use-the-session). Better Auth 1.7.27 resolves the session path relative to the app when `baseURL` is inferred. Nuxt forwards the incoming request on SSR and reuses the navigation result during hydration. The fetch keeps Better Auth's signal, uses an explicit Nuxt key for invalidation and serializes only whether a session resolved.
+Browser route checks currently use Better Auth's [`useSession(useFetch)` integration](https://better-auth.com/docs/integrations/nuxt#use-the-session). The fetch keeps Better Auth's signal and stores the boolean result under an explicit Nuxt key for invalidation.
 
-The `auth` middleware protects `/account`. The `guest` middleware redirects authenticated users away from `/sign-in` and `/register`. Both set private, no-store headers on server-rendered responses and redirects. A session lookup failure surfaces a retryable error. Verification and password recovery pages remain reachable regardless of session state.
+The `auth` middleware checks access to `/app` and `/app/account` in the browser. The `guest` middleware checks `/sign-in` and `/register` on client navigation. Initial hydration of the prerendered auth pages uses the shared view. [Phase 6.1.2](roadmap/roadmap.md#611-native-session-and-navigation-guards) will consolidate these reads and handle session-aware direct entry. Verification and password recovery pages remain reachable with an active session.
 
-The optional `redirect` query accepts a single local destination. `safeRedirect()` allows `/` and `/account`, preserves valid query strings and fragments, and otherwise defaults to `/account`. The links between the credential screens preserve the validated destination.
+The optional `redirect` query accepts a single local destination. `safeRedirect()` allows `/`, `/app` and `/app/account`, preserves valid query strings and fragments, and otherwise defaults to `/app`. The links between the credential screens preserve the validated destination.
 
 The application layout subscribes to Better Auth's native Vue session observer in the browser. This activates the library's focus and cross-tab listeners. An observed revocation, expired session or account `401` clears account and navigation data before replacing the current route with sign-in and a validated return destination.
 
@@ -57,11 +57,11 @@ The user menu calls native `signOut`. The layout locks the action through the re
 
 ### Application layout
 
-The public header links to `/account`, where the existing `auth` middleware resolves access. The account page selects Nuxt's `application` layout and its [Sidebar 07 navigation](https://www.shadcn-vue.com/blocks/sidebar#sidebar-07). Public and authentication pages use the default layout.
+The public header links to `/app/account`. Both private pages use Nuxt's `application` layout and its [Sidebar 07 navigation](https://www.shadcn-vue.com/blocks/sidebar#sidebar-07). Public and authentication pages use the default layout.
 
 The layout loads `/api/account` through `useCurrentAccount()`. The account page uses the same Nuxt key to share its data, error and retry operation. The sidebar footer shows the user's name, email and one initial, using the email when the name is blank. The menu links to Account and delegates sign-out to the layout.
 
-On desktop, the sidebar collapses to icons and keeps the user's initial visible. The layout reads the seven-day `sidebar_state` preference during SSR and updates it when the sidebar is toggled. On mobile, the sidebar opens as a modal. It starts closed on each visit and closes when Account or Sign out is selected or the viewport switches to desktop.
+On desktop, the sidebar collapses to icons and keeps the user's initial visible. The layout reads the seven-day `sidebar_state` preference in the browser and updates it when the sidebar is toggled. On mobile, the sidebar opens as a modal. It starts closed on each visit and closes when Account or Sign out is selected or the viewport switches to desktop.
 
 ### Credential screens
 
@@ -73,13 +73,13 @@ Registration sends new and duplicate accounts to the same verification screen. S
 
 `/verify-email` pre-fills the email address from the preceding registration or sign-in using one-time client memory. Direct visits and reloads start with an empty field. The verification and recovery request forms use native `sendVerificationEmail` and `requestPasswordReset`. Both acknowledge accepted requests generically, permit manual retries and honor the native retry interval on HTTP 429.
 
-Verification links return to `/sign-in` with the validated destination. A recognized verification-link error offers a way to request a new link. A signed-in visitor can open the verification page and return to Account.
+Verification links return to `/sign-in` with the validated destination. After hydration, a recognized verification-link error offers a way to request a new link. A signed-in visitor who reaches verification through client navigation can return to Account.
 
-Recovery links land on `/reset-password`. The page checks the query shape, serves a private, no-store response with `Referrer-Policy: no-referrer` and sends the token and the new password in the native request body. The confirmation field stays in the form. On this route, remove Nuxt 4.6's copy of the token-bearing request URL from the hydration payload. The client router reads the browser URL. Invalid, expired and used tokens lead back to the recovery request. After success, the page replaces the current URL with its token-free form and offers a fresh sign-in. If a session remains active after the reset, the person can visit Account to switch accounts.
+Recovery links land on `/reset-password`. The response uses `Cache-Control: private, no-store` and `Referrer-Policy: no-referrer`. The browser reads the query after hydration and sends the token and new password in the native request body. The confirmation field stays in the form. When Nuxt renders this route on demand in development, it removes the token-bearing URL from the hydration payload. Invalid, expired and used tokens lead back to the recovery request. After success, the page replaces the current URL with its token-free form and offers a fresh sign-in. If a session remains active after the reset, the person can visit Account to switch accounts.
 
 ### Profile edits through Better Auth
 
-`/account` displays the email and its verification status as read-only values. The display-name form shares a Zod schema with the server. It trims surrounding whitespace and requires 1–100 Unicode code points. The rule applies to profile edits.
+`/app/account` displays the email and its verification status as read-only values. The display-name form shares a Zod schema with the server. It trims surrounding whitespace and requires 1–100 Unicode code points. The rule applies to profile edits.
 
 The form calls native `updateUser`. A Better Auth [before hook](https://better-auth.com/docs/concepts/hooks#before-hooks) on `/update-user` accepts only `{ name }` and passes the normalized value to the endpoint. Invalid bodies rejected by the schema receive HTTP 400 `INVALID_PROFILE_UPDATE`. Better Auth derives the user from the session and retains its origin checks and native `{ status: true }` response.
 

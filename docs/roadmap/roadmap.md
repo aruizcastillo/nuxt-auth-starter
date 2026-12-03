@@ -38,6 +38,8 @@ Use the native Better Auth session throughout the account UI and finish the loca
 
 ### 1. Define route architecture and consolidate session reads.
 
+#### 6.1.1 Route architecture and rendering
+
 | Route | Target behavior |
 | --- | --- |
 | Public pages, including `/` | Generate shared HTML and payloads at build time (SSG). |
@@ -45,15 +47,17 @@ Use the native Better Auth session throughout the account UI and finish the loca
 | `/app` and `/app/**` | Render a minimal, generic private home at `/app` and its private child pages with CSR. Direct loads and refreshes serve an entry document free of private data. |
 | `/api/auth/**` and other API endpoints | Handle requests in Nitro. Better Auth validates sessions and each protected operation enforces its authorization rules on the server. |
 
-- [ ] Move `/account` to `/app/account`. Update navigation links, middleware and verification/recovery callbacks. Allow `/`, `/app` and `/app/account` in `safeRedirect()`, preserve valid query strings and fragments, and fall back to `/app` for missing or unsafe destinations.
+- [x] Move `/account` to `/app/account`. Update navigation links, middleware and verification/recovery callbacks. Allow `/`, `/app` and `/app/account` in `safeRedirect()`, preserve valid query strings and fragments, and fall back to `/app` for missing or unsafe destinations.
+- [x] Keep `no_prefix` and one static document per page URL. Preserve browser language detection, saved locale preferences and the configured fallback for unsupported languages.
+
+#### 6.1.2 Native session and navigation guards
+
 - [ ] Use Better Auth's native reactive browser session as the sole auth state for guards, account fields, menu and editor. Remove SSR session queries, the navigation boolean in `useNavigationSession`, `GET /api/account`, `useCurrentAccount` and their cache invalidations and synchronization watchers. Retain `requireSession(event)` for protected server resources. Avoid a Pinia session mirror, custom auth proxy or replacement profile endpoint.
 - [ ] Defer session-dependent navigation until the browser resolves identity. Show a pending state before mounting private content, offer retry on lookup failure and redirect a confirmed guest to sign-in with a safe return. Redirect signed-in visitors away from sign-in and registration. Keep verification and recovery links usable with an active session.
-- [ ] Keep `no_prefix` and one static document per page URL.
-  Preserve browser language detection, saved locale preferences
-  and the configured fallback for unsupported languages.
-  Verify language choices survive navigation between SSG and
-  CSR and a reload, with consistent hydration and document
-  language.
+
+#### 6.1.3 Production build, browser and session isolation checks
+
+- [ ] Verify language choices survive navigation between SSG and CSR and a reload, with consistent hydration and document language.
 - [ ] Inspect production output for all public and auth pages. Generation must succeed without session lookups or visitor cookies. Keep identity, tokens and visitor preferences out of shared artifacts. Test direct entry to `/app` and `/app/account`, safe sign-in returns, verification and reset links, and authoritative API denial with guest, expired and revoked sessions.
 
 ### 2. Preserve profile and sign-out behavior.

@@ -6,7 +6,7 @@ import { h, nextTick, shallowRef } from 'vue'
 import App from '~/app.vue'
 import UserMenu from '~/components/UserMenu.vue'
 import ApplicationLayout from '~/layouts/application.vue'
-import AccountPage from '~/pages/account.vue'
+import AccountPage from '~/pages/app/account.vue'
 
 const { signOut, updateUser, signInEmail, refetch } = vi.hoisted(() => ({
   signOut: vi.fn(), updateUser: vi.fn(), signInEmail: vi.fn(), refetch: vi.fn(),
@@ -69,7 +69,7 @@ it('renders one initial and localized actions without a sidebar provider', async
   expect(wrapper.find('img').exists()).toBe(false)
   expect(trigger.attributes('aria-label')).toContain('User menu for')
   await trigger.trigger('click')
-  expect(menuItem('Account').getAttribute('href')).toBe('/account')
+  expect(menuItem('Account').getAttribute('href')).toBe('/app/account')
   menuItem('Sign out').click()
   await nextTick()
   expect(wrapper.emitted('signOut')).toHaveLength(1)
@@ -150,7 +150,7 @@ it('renders the menu for other layout content and signs out only once per attemp
 
 it('keeps the view and offers retry when neither the sign-out nor the session lookup confirms it', async () => {
   signOut.mockResolvedValueOnce({ data: { success: false }, error: null })
-  const wrapper = await mountSuspended(ApplicationLayout, { attachTo: document.body, route: '/account' })
+  const wrapper = await mountSuspended(ApplicationLayout, { attachTo: document.body, route: '/app/account' })
   const lookup = Promise.withResolvers<undefined>()
   refetch.mockImplementationOnce(async () => {
     await lookup.promise
@@ -169,7 +169,7 @@ it('keeps the view and offers retry when neither the sign-out nor the session lo
   lookup.resolve(undefined)
   await vi.waitFor(() => expect(wrapper.get('[role="alert"]').text()).toContain('We couldn\'t confirm sign-out'))
   expect(wrapper.get('[data-slot="sidebar-footer"]').text()).toContain(user.email)
-  expect(wrapper.vm.$router.currentRoute.value.path).toBe('/account')
+  expect(wrapper.vm.$router.currentRoute.value.path).toBe('/app/account')
   expect(menuItem('Sign out').getAttribute('aria-disabled')).toBeNull()
 })
 
@@ -185,9 +185,9 @@ it('clears the account before leaving after a lost response and admits a new sig
     return { data: { redirect: false }, error: null }
   })
 
-  const wrapper = await mountSuspended(App, { attachTo: document.body, route: '/account?tab=profile' })
+  const wrapper = await mountSuspended(App, { attachTo: document.body, route: '/app/account?tab=profile' })
   await vi.waitFor(() => {
-    expect(wrapper.vm.$router.currentRoute.value.fullPath).toBe('/account?tab=profile')
+    expect(wrapper.vm.$router.currentRoute.value.fullPath).toBe('/app/account?tab=profile')
     expect(wrapper.find('input[name="name"]').exists(), wrapper.text().slice(0, 250)).toBe(true)
   })
   const router = wrapper.vm.$router
@@ -212,7 +212,7 @@ it('clears the account before leaving after a lost response and admits a new sig
     signedIn = false
     liveSession.value = observe(null)
     await nextTick()
-    expect(router.currentRoute.value.fullPath).toBe('/account?tab=profile')
+    expect(router.currentRoute.value.fullPath).toBe('/app/account?tab=profile')
 
     logout.reject(new TypeError('Connection lost after request'))
     await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/sign-in'))
@@ -224,14 +224,14 @@ it('clears the account before leaving after a lost response and admits a new sig
     expect(wrapper.text()).not.toContain(user.email)
     expect(wrapper.text()).not.toContain('Your name was saved.')
 
-    await router.push('/account?tab=profile')
+    await router.push('/app/account?tab=profile')
     expect(router.currentRoute.value.path).toBe('/sign-in')
-    expect(router.currentRoute.value.query.redirect).toBe('/account?tab=profile')
+    expect(router.currentRoute.value.query.redirect).toBe('/app/account?tab=profile')
     await wrapper.get('input[name="email"]').setValue(otherUser.email)
     await wrapper.get('input[name="password"]').setValue('sample password')
     await wrapper.get('form').trigger('submit')
     await vi.waitFor(() => {
-      expect(router.currentRoute.value.fullPath).toBe('/account?tab=profile')
+      expect(router.currentRoute.value.fullPath).toBe('/app/account?tab=profile')
       expect(wrapper.get('[data-slot="sidebar-footer"]').text()).toContain(otherUser.email)
     })
     expect(wrapper.text()).not.toContain(user.email)
@@ -242,13 +242,13 @@ it('clears the account before leaving after a lost response and admits a new sig
 })
 
 it('uses the same exit when the native observer detects expiry outside sign-out', async () => {
-  const wrapper = await mountSuspended(App, { route: '/account?tab=profile' })
+  const wrapper = await mountSuspended(App, { route: '/app/account?tab=profile' })
   await vi.waitFor(() => expect(wrapper.find('input[name="name"]').exists()).toBe(true))
   signedIn = false
   liveSession.value = observe(null)
   await vi.waitFor(() => {
     expect(wrapper.vm.$router.currentRoute.value.path).toBe('/sign-in')
-    expect(wrapper.vm.$router.currentRoute.value.query.redirect).toBe('/account?tab=profile')
+    expect(wrapper.vm.$router.currentRoute.value.query.redirect).toBe('/app/account?tab=profile')
     expect(wrapper.text()).not.toContain(user.email)
   })
   expect(signOut).not.toHaveBeenCalled()

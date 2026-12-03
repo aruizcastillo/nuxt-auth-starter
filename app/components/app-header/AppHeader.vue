@@ -27,7 +27,7 @@ const { t } = useI18n()
             size="sm"
             as-child
           >
-            <NuxtLink to="/account">
+            <NuxtLink to="/app/account">
               {{ t('navigation.account') }}
             </NuxtLink>
           </UiButton>

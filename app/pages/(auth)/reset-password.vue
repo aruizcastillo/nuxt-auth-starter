@@ -5,6 +5,7 @@ import { authClient } from '~/lib/auth-client'
 const route = useRoute()
 const router = useRouter()
 const nuxtApp = useNuxtApp()
+const linkReady = useAuthLinkReady()
 const destination = computed(() => safeRedirect(route.query.redirect))
 const heading = useTemplateRef<HTMLHeadingElement>('heading')
 const completed = ref(false)
@@ -19,6 +20,8 @@ if (import.meta.server && route.query.token !== undefined) {
 useHead({ meta: [{ name: 'referrer', content: 'no-referrer' }] })
 
 const token = computed(() => {
+  if (!linkReady.value) return undefined
+
   const value = route.query.token
   if (route.query.error !== undefined || typeof value !== 'string' || !value || /[\s\p{Cc}]/u.test(value)) {
     return undefined
@@ -78,7 +81,7 @@ async function onSuccess() {
           {{ $t('auth.resetPasswordDescription') }}
         </UiCardDescription>
         <UiCardDescription
-          v-else
+          v-else-if="linkReady"
           role="alert"
         >
           {{ $t('auth.errors.resetLink') }}
@@ -103,12 +106,12 @@ async function onSuccess() {
         >
           <NuxtLink
             v-if="completed"
-            :to="signedIn ? '/account' : { path: '/sign-in', query: { redirect: destination } }"
+            :to="signedIn ? '/app/account' : { path: '/sign-in', query: { redirect: destination } }"
           >
             {{ $t(signedIn ? 'auth.goToAccount' : 'auth.signIn') }}
           </NuxtLink>
           <NuxtLink
-            v-else
+            v-else-if="linkReady"
             :to="{ path: '/forgot-password', query: { redirect: destination } }"
           >
             {{ $t('auth.requestResetLink') }}

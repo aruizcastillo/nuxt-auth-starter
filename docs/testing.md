@@ -26,7 +26,11 @@ The same project exercises the user menu outside the sidebar, its localized acti
 
 Profile tests cover the Unicode name limit, localized field errors and focus, draft retention and duplicate submissions. They also cover a confirmed save followed by a failed account read, a read-only retry that updates both the form and menu, and isolation from late responses after a session switches users.
 
-For a local browser check, sign in with a disposable verified account, reload `/account` and open `/account?tab=profile` in a second tab. Sign out from the first tab. Check that the second tab reaches sign-in with its return destination. Go back in the first tab and revisit Account, then reload. Each visit after sign-out should leave account data unavailable. Automated browser coverage belongs to [Phase 9](roadmap/roadmap.md#phase-9).
+For a local browser check, sign in with a disposable verified account, reload `/app/account` and open `/app/account?tab=profile` in a second tab. Sign out from the first tab. Check that the second tab reaches sign-in with its return destination. Go back in the first tab and revisit Account, then reload. Each visit after sign-out should leave account data unavailable. Automated browser coverage belongs to [Phase 9](roadmap/roadmap.md#phase-9).
+
+## Hybrid rendering checks
+
+Run `pnpm lint`, `pnpm typecheck`, `pnpm test:run --project unit test/unit/safe-redirect.test.ts` and `pnpm build` for Phase 6.1.1. Inspect the built HTML and payloads for `/`, `/sign-in`, `/register`, `/verify-email`, `/forgot-password` and `/reset-password`. Preview the server build and verify that both private routes return a generic client entry, and that recovery retains its cache and referrer headers. In a browser, open a recovery link and check that the form renders after hydration. Check [locale selection](i18n.md#locale-selection) on direct entry, navigation between public and private routes, and reload.
 
 ## Email transport coverage
 
@@ -36,7 +40,7 @@ For a local browser check, sign in with a disposable verified account, reload `/
 
 ## HTTP coverage
 
-[Phase 6.1](roadmap/roadmap.md#phase-6-1) defines the replacement acceptance criteria for account rendering and session reads. The checks below cover the current implementation.
+The mounted HTTP suite still contains expectations for the previous `/account` route, personalized SSR and server-rendered session redirects. These expectations are pending review in [Phase 6.1](roadmap/roadmap.md#phase-6-1) before running full authentication acceptance. The API tests still cover the mounted authorization boundaries.
 
 `test/e2e/auth-server.test.ts` builds and starts Nitro against the explicitly allowlisted disposable database. The suite registers its own email fixture. The fixture plugin runs before the application's scanned startup plugin, so the initialized sender captures only intercepted provider fetch.
 

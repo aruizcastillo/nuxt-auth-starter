@@ -10,7 +10,7 @@ verificationEmail.value = ''
 const heading = useTemplateRef<HTMLHeadingElement>('heading')
 const signInLink = computed(() => ({ path: '/sign-in', query: { redirect: safeRedirect(route.query.redirect) } }))
 const callbackURL = computed(() => router.resolve(signInLink.value).fullPath)
-const signedIn = await useNavigationSession()
+const signedIn = import.meta.client && !useNuxtApp().isHydrating && await useNavigationSession()
 
 if (initialEmail) {
   onMounted(() => heading.value?.focus())
@@ -51,7 +51,7 @@ if (initialEmail) {
           class="px-0"
           as-child
         >
-          <NuxtLink :to="signedIn ? '/account' : signInLink">
+          <NuxtLink :to="signedIn ? '/app/account' : signInLink">
             {{ $t(signedIn ? 'auth.goToAccount' : 'auth.signIn') }}
           </NuxtLink>
         </UiButton>

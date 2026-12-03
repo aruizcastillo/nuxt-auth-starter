@@ -61,11 +61,11 @@ function signOut() {
               <SidebarMenuItem>
                 <SidebarMenuButton
                   as-child
-                  :is-active="route.name === 'account'"
+                  :is-active="route.name === 'app-account'"
                   :tooltip="isMobile ? undefined : $t('navigation.account')"
                 >
                   <NuxtLink
-                    to="/account"
+                    to="/app/account"
                     :aria-label="$t('navigation.account')"
                     @click="setOpenMobile(false)"
                   >

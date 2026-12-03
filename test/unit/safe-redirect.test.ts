@@ -6,7 +6,10 @@ describe('safe return destinations', () => {
     '/',
     '/?tab=profile#heading',
     '/?label=a%20b&tab=one&tab=two',
-    '/account?section=profile#display-name',
+    '/app',
+    '/app?tab=overview#heading',
+    '/app/account',
+    '/app/account?section=profile#display-name',
   ])('preserves %s', (destination) => {
     expect(safeRedirect(destination)).toBe(destination)
   })
@@ -14,17 +17,20 @@ describe('safe return destinations', () => {
   it.each([
     undefined,
     null,
-    ['/', '/account'],
+    ['/', '/app/account'],
     ['/'],
     '',
     'https://example.test/',
     '//example.test/',
     '/\\example.test/',
     '/%2fexample.test',
-    '/%61ccount?tab=profile',
+    '/app/%61ccount?tab=profile',
     '/path/../?tab=profile',
     '/%2e%2e/?tab=profile',
-    '/account/',
+    '/account',
+    '/app/',
+    '/app/account/',
+    '/app/settings',
     '/sign-in?redirect=/',
     '/register',
     '/api/account',
@@ -33,6 +39,6 @@ describe('safe return destinations', () => {
     '/?value=%zz',
     '/?value=\u0000',
   ].map(destination => ({ destination })))('falls back for $destination', ({ destination }) => {
-    expect(safeRedirect(destination)).toBe('/account')
+    expect(safeRedirect(destination)).toBe('/app')
   })
 })

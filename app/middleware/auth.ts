@@ -1,6 +1,8 @@
 import { safeRedirect } from '#shared/utils/safe-redirect'
 
 export default defineNuxtRouteMiddleware(async (to) => {
+  if (import.meta.server) return
+
   const nuxtApp = useNuxtApp()
   if (await useNavigationSession()) return
 

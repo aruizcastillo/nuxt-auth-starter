@@ -4,7 +4,7 @@ import { createError } from '#imports'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { h, shallowRef } from 'vue'
 import ApplicationLayout from '~/layouts/application.vue'
-import AccountPage from '~/pages/account.vue'
+import AccountPage from '~/pages/app/account.vue'
 
 const { updateUser, useSession } = vi.hoisted(() => ({ updateUser: vi.fn(), useSession: vi.fn() }))
 vi.mock('~/lib/auth-client', () => ({ authClient: { updateUser, useSession } }))

@@ -5,11 +5,12 @@ definePageMeta({ middleware: 'guest' })
 
 const route = useRoute()
 const nuxtApp = useNuxtApp()
+const linkReady = useAuthLinkReady()
 const verificationEmail = useVerificationEmail()
 const destination = computed(() => safeRedirect(route.query.redirect))
 const verificationLink = computed(() => ({ path: '/verify-email', query: { redirect: destination.value } }))
 const verificationFailed = computed(() => {
-  const error = route.query.error
+  const error = linkReady.value ? route.query.error : undefined
   return error === 'INVALID_TOKEN' || error === 'TOKEN_EXPIRED' || error === 'USER_NOT_FOUND'
 })
 

@@ -4,7 +4,7 @@
 
 `pnpm build` produces the server build and `pnpm preview` runs it locally. `nuxt.config.ts` sets response headers for `/reset-password` and leaves Nitro preset selection automatic. There is no repository CI/release workflow establishing a verified production deployment. Vercel with Neon remains the reference deployment target, but this delivery implementation targets persistent Node first. The starter is not yet reproducibly production-deployable. PostgreSQL is required, while the database provider can be replaced through the [documented client boundary and setup changes](../README.md#using-another-postgresql-provider).
 
-Use the [README](../README.md#requirements) for the supported Node/pnpm versions and setup commands. The application requires a live Nitro server for Better Auth and API requests, including under the [planned rendering architecture](roadmap/roadmap.md#phase-6-1).
+Use the [README](../README.md#requirements) for the supported Node/pnpm versions and setup commands. The production build prerenders the public and credential pages, serves the private area as a client-rendered app and keeps Nitro live for Better Auth and the other API routes. See the [rendering checks](testing.md#hybrid-rendering-checks).
 
 The Vercel function runtime is explicitly `nodejs24.x` through `nitro.vercel.functions.runtime`, matching the project's Node 24 requirement. Installed Nitro 2.13.4's automatic mapping stops at Node 22, so building under Node 24 alone is insufficient. Vercel [supports Node 24](https://vercel.com/docs/functions/runtimes/node-js/node-js-versions); select 24.x for the project's build environment as well. Recheck this explicit setting when upgrading Nitro.
 

@@ -42,11 +42,11 @@ Use the native Better Auth session throughout the account UI and finish the loca
 | --- | --- |
 | Public pages, including `/` | Generate shared HTML and payloads at build time (SSG). |
 | Pages in `(auth)` | Prerender `/sign-in`, `/register`, `/verify-email`, `/forgot-password` and `/reset-password` at their unprefixed URLs. Resolve session and link-specific UI in the browser. |
-| `/app` and `/app/**` | Render the private area in the browser (CSR). Direct loads and refreshes serve an entry document free of private data. |
+| `/app` and `/app/**` | Render a minimal, generic private home at `/app` and its private child pages with CSR. Direct loads and refreshes serve an entry document free of private data. |
 | `/api/auth/**` and other API endpoints | Handle requests in Nitro. Better Auth validates sessions and each protected operation enforces its authorization rules on the server. |
 
-- [ ] Move `/account` to `/app/account`. Update header, sidebar and menu links, middleware, verification and recovery callbacks, and the `safeRedirect()` allowlist and fallback. Keep the fallback at the account page, preserve allowed query strings and fragments, and reject unsafe destinations.
-- [ ] Use Better Auth's native reactive browser session as the sole auth state for guards, account fields, menu and editor. Remove SSR session queries, the navigation boolean in `useNavigationSession`, `GET /api/account`, `useCurrentAccount` and their cache invalidations and synchronization watchers. Retain `requireSession(event)` for protected server resources.
+- [ ] Move `/account` to `/app/account`. Update navigation links, middleware and verification/recovery callbacks. Allow `/`, `/app` and `/app/account` in `safeRedirect()`, preserve valid query strings and fragments, and fall back to `/app` for missing or unsafe destinations.
+- [ ] Use Better Auth's native reactive browser session as the sole auth state for guards, account fields, menu and editor. Remove SSR session queries, the navigation boolean in `useNavigationSession`, `GET /api/account`, `useCurrentAccount` and their cache invalidations and synchronization watchers. Retain `requireSession(event)` for protected server resources. Avoid a Pinia session mirror, custom auth proxy or replacement profile endpoint.
 - [ ] Defer session-dependent navigation until the browser resolves identity. Show a pending state before mounting private content, offer retry on lookup failure and redirect a confirmed guest to sign-in with a safe return. Redirect signed-in visitors away from sign-in and registration. Keep verification and recovery links usable with an active session.
 - [ ] Keep `no_prefix` and one static document per page URL.
   Preserve browser language detection, saved locale preferences
@@ -123,7 +123,7 @@ Establish an updated, secure framework baseline and prepare the starter for Nuxt
 ### 4. Validate and document the upgraded baseline.
 
 - [ ] Run lint, typecheck, existing automated tests and production compilation.
-- [ ] Verify public and auth SSG output and hydration, private CSR navigation, native browser session transitions, Nitro auth and email delivery. Recheck locale and theme detection and persistence on direct entry.
+- [ ] Verify public and auth SSG output and hydration, private CSR navigation, native browser session transitions, Nitro auth and email delivery. Recheck locale detection and persistence on direct entry.
 - [ ] Preserve the existing authentication, database, authorization and email delivery contracts.
 - [ ] Update affected documentation, recording the adopted runtime, compatibility decisions and remaining migration limitations.
 
@@ -142,11 +142,11 @@ Make the shell easy to reuse and the public site discoverable.
 ### 1. Reuse the application layout and navigation.
 
 - [ ] Compose private navigation with the existing layout, sidebar and user menu. Let a derived project adapt the links while sharing the account and sign-out actions. Keep public navigation independent of private data.
-- [ ] Verify keyboard and mobile navigation, active links, focus return and sidebar preferences in both locales. Check that the selected language and theme carry across the public and private layouts.
+- [ ] Verify keyboard and mobile navigation, active links, focus return and sidebar preferences in both locales. Check that the selected language carries across the public and private layouts.
 
 ### 2. Finish public SEO.
 
-- [ ] Check the public pages' generated titles, descriptions and canonical URLs. Verify that metadata and document language agree with the displayed locale under `no_prefix`.
+- [ ] Check the public pages' generated titles, descriptions and canonical URLs. Under `no_prefix`, verify one canonical URL per page and prerender its metadata in the build locale. After a language change, check the document language and localized metadata at that same URL.
 - [ ] Include only indexable public URLs in the sitemap. Keep auth pages and the private area out of search results and check that recovery links and user data never appear in metadata.
 
 <a id="phase-9"></a>
@@ -172,7 +172,7 @@ Close remaining coverage gaps, add browser tests, automate migration reproducibi
 
 - [ ] Add compatible Playwright tooling with one supported Nuxt integration, the planned `test:browser` command and `test/browser/` cases. Happy-dom does not establish browser hydration or accessibility.
 - [ ] Run against a production-built server with isolated settings and reliable startup/teardown. Cover protected direct loads/refresh, sign-in/safe redirects, sign-out/back, cross-tab expiry/revocation and recovery links with an existing session.
-- [ ] Verify hydration of public and auth SSG pages and private CSR startup. Fail on hydration errors, private data in initial HTML or payloads, and stale account content across users. Test browser defaults and saved locale/theme choices on first visit, navigation and reload. Cover forms, labels, invalid-field focus and keyboard submission in each configured locale.
+- [ ] Verify hydration of public and auth SSG pages and private CSR startup. Fail on hydration errors, private data in initial HTML or payloads, and stale account content across users. Test browser language detection and saved locale choices on first visit, navigation and reload. Cover forms, labels, invalid-field focus and keyboard submission in each configured locale.
 - [ ] Keep browser traces and failure artifacts free of credentials/tokens and apply short retention.
 
 ### 3. Automate empty-database migration and drift checks.
@@ -279,14 +279,15 @@ Own real-infrastructure acceptance: isolated Preview, external providers, releas
 - [ ] On the tested commit, complete registration → real verification → sign-in → account refresh/edit → sign-out, and recovery → new sign-in with all prior sessions revoked.
 - [ ] Introduce and verify any required localized HTTP-boundary serverless bridge, then confirm real Resend receipt, correct usable links and background completion after HTTP response and sanitized rejection/failure reporting, as specified in [background-task acceptance](../deployment.md#background-tasks). Verify function budget/serverless lifetime limits; `waitUntil` does not promise durable delivery.
 - [ ] Verify deployed origins/CSRF, HTTPS cookies, safe redirects, anonymous/cross-user denial, credential verification and rate limiting across function requests with trustworthy IP handling.
-- [ ] Request the same public and auth URLs as user A, a guest and user B through the deployed cache. Verify shared HTML and payloads contain no identity or tokens, sensitive responses and errors carry private headers, and private direct entries and refreshes resolve the correct session. Exercise both locales, theme persistence and keyboard/mobile navigation.
+- [ ] Request the same public and auth URLs as user A, a guest and user B through the deployed cache. Verify shared HTML and payloads contain no identity or tokens, sensitive responses and errors carry private headers, and private direct entries and refreshes resolve the correct session. Exercise both locales and keyboard/mobile navigation.
+- [ ] Request real verification and recovery links through Vercel Preview. Check `Cache-Control: private, no-store` on token-bearing responses and `Referrer-Policy: no-referrer` on the destination screens, including when Vercel serves prerendered HTML.
 - [ ] Inspect deployed configuration/database/email error paths for actionable sanitized records, keeping tokens, credentials and sensitive data out of provider/application logs and test artifacts.
 
 ### 5. Promote production and run environment-specific smoke checks.
 
 - [ ] Release the exact passing commit only after migration and Preview/CI gates succeed. Reconfirm production origins, credentials and email links rather than implicitly inheriting Preview settings.
 - [ ] Verify public home, protected direct load/refresh, profile edit and sign-out with controlled production data; complete real verification/recovery and credential sign-in on the production domain.
-- [ ] Check public and auth hydration, private session startup, locale and theme persistence on mobile, secure cookies and private response headers. Remove only owned disposable test data; follow the compatible rollback/forward-fix runbook on required failures.
+- [ ] Check public and auth hydration, private session startup, locale persistence on mobile, secure cookies and private response headers. Remove only owned disposable test data; follow the compatible rollback/forward-fix runbook on required failures.
 
 ### 6. Confirm operational readiness against the actual deployment.
 
@@ -308,7 +309,7 @@ Make setup reproducible from a clean clone, finish canonical documentation and r
 
 ### 1. Finish the setup and topic documentation.
 
-- [ ] Verify README's clean clone → frozen install → configure → migrate → run → validate path, including prerequisites and first verified sign-in and return to `/app/account`. README, environment examples, scripts, CI and deployment instructions agree and distinguish consuming migrations from changing schema.
+- [ ] Verify README's clean clone → frozen install → configure → migrate → run → validate path, including prerequisites and first verified sign-in to `/app` and navigation to `/app/account`. README, environment examples, scripts, CI and deployment instructions agree and distinguish consuming migrations from changing schema.
 - [ ] Keep variable definitions/setup in README, current auth/database/testing/deployment behavior in topic documents and durable rationale in ADRs. Document the agreed verification, reset/session, display-name-only and provider boundaries without duplicating them across documents; keep optional future work separate from implemented functionality.
 - [ ] Cover email setup, safe verification/recovery links, the chosen rate-limit strategy and deployment/operations procedures actually implemented. Troubleshooting must not recommend weakening security, production `push` or manual verification flags.
 - [ ] Documentation links and API/CLI examples match the final repository, with no obsolete implementation notes or completed work presented as pending.
@@ -336,7 +337,7 @@ Preview provisioning/provider acceptance may begin before Phase 10 is complete. 
 
 - [ ] Email/password, verification, recovery and sign-out meet Phase 4/6 contracts with real email/deployment acceptance in Phase 11.
 - [ ] Protected APIs enforce validated sessions and ownership independently of page middleware; reset/sign-out/expiry revoke access authoritatively.
-- [ ] The Phase 6.1 route matrix passes build, browser and deployment checks for SSG hydration, private CSR, safe returns and cross-user/cache isolation. Saved locale and theme choices survive navigation and reload on unprefixed URLs.
+- [ ] The Phase 6.1 route matrix passes build, browser and deployment checks for SSG hydration, private CSR, safe returns and cross-user/cache isolation. Saved locale choices survive navigation and reload on unprefixed URLs.
 - [ ] Forms are validated, localized, accessible and handle expected failures.
 - [ ] Committed migrations reproduce an empty database without drift; dependent releases follow controlled migration ordering.
 - [ ] Required lint, typecheck, meaningful tests/browser checks and production compilation evidence pass in CI.
@@ -344,6 +345,10 @@ Preview provisioning/provider acceptance may begin before Phase 10 is complete. 
 - [ ] Clean-clone setup and documented deployment are reproducible, with no unfinished acceptance hidden by cleanup.
 
 ## Planned future work
+
+### Optional theme preferences
+
+System theme detection and persistence of a user-selected theme are deferred beyond the first-version release criteria.
 
 ### Optional Google OAuth and account linking
 

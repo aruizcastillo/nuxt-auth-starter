@@ -6,7 +6,7 @@ definePageMeta({
   middleware: 'auth',
 })
 
-const session = useBrowserSession()
+const session = useClientSession()
 const user = computed(() => session?.value.data?.user)
 const canSave = computed(() => sessionStatus(session?.value) === 'authenticated')
 const editor = shallowRef(new AbortController())

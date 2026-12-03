@@ -17,7 +17,7 @@ const liveUser = (user: typeof first, error: { status: number } | null = null) =
   data: { user }, error, isPending: false, isRefetching: false, refetch,
 })
 const liveSession = shallowRef(liveUser(first))
-mockNuxtImport('useBrowserSession', () => () => liveSession)
+mockNuxtImport('useClientSession', () => () => liveSession)
 
 enableAutoUnmount(afterEach)
 beforeEach(() => {

@@ -10,7 +10,7 @@ const destination = computed(() => safeRedirect(route.query.redirect))
 const heading = useTemplateRef<HTMLHeadingElement>('heading')
 const completed = ref(false)
 const checkingSession = ref(false)
-const session = useBrowserSession()
+const session = useClientSession()
 const signedIn = computed(() => !checkingSession.value && sessionStatus(session?.value) === 'authenticated')
 
 if (import.meta.server && route.query.token !== undefined) {

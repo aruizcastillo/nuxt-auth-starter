@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { guestDestination, sessionStatus } from '~/lib/session-access'
 
-const session = useBrowserSession()
+const session = useClientSession()
 const ready = useAuthLinkReady()
 const nuxtApp = useNuxtApp()
 const router = useRouter()

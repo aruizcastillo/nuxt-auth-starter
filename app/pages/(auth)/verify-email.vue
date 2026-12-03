@@ -11,7 +11,7 @@ verificationEmail.value = ''
 const heading = useTemplateRef<HTMLHeadingElement>('heading')
 const signInLink = computed(() => ({ path: '/sign-in', query: { redirect: safeRedirect(route.query.redirect) } }))
 const callbackURL = computed(() => router.resolve(signInLink.value).fullPath)
-const session = useBrowserSession()
+const session = useClientSession()
 const ready = useAuthLinkReady()
 const signedIn = computed(() => ready.value && sessionStatus(session?.value) === 'authenticated')
 

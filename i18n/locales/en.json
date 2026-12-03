@@ -24,6 +24,7 @@
     "signIn": "Sign in",
     "signInDescription": "Enter your email and password to access your account.",
     "signingIn": "Signing in…",
+    "confirmingSignIn": "Confirming your session…",
     "register": "Create an account",
     "registerDescription": "Register with your email address.",
     "registering": "Creating account…",

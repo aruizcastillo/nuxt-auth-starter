@@ -24,6 +24,7 @@
     "signIn": "Iniciar sesión",
     "signInDescription": "Introduce tu correo y tu contraseña para acceder a tu cuenta.",
     "signingIn": "Iniciando sesión…",
+    "confirmingSignIn": "Confirmando tu sesión…",
     "register": "Crear una cuenta",
     "registerDescription": "Regístrate con tu dirección de correo electrónico.",
     "registering": "Creando la cuenta…",

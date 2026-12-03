@@ -31,7 +31,7 @@ const observe = (account: typeof user | null, error: { status: number } | null =
   data: account ? { user: account } : null, error, isPending: false, isRefetching: false, refetch,
 })
 const liveSession = shallowRef(observe(user))
-mockNuxtImport('useBrowserSession', () => () => liveSession)
+mockNuxtImport('useClientSession', () => () => liveSession)
 mockNuxtImport('navigateTo', original => (...args: Parameters<typeof import('#app')['navigateTo']>) => {
   if (args[1]?.external) return navigateDocument(...args)
   return original(...args)

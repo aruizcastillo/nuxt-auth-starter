@@ -2,7 +2,7 @@ import { authClient } from '~/lib/auth-client'
 import { sessionStatus, signInLocation } from '~/lib/session-access'
 
 export function usePrivateAccess() {
-  const session = useBrowserSession()
+  const session = useClientSession()
   const nuxtApp = useNuxtApp()
   const router = useRouter()
   const status = computed(() => sessionStatus(session?.value))

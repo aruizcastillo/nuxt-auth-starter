@@ -54,7 +54,7 @@ On desktop, the sidebar collapses to icons and keeps the user's initial visible.
 
 `/register` and `/sign-in` compose their cards and navigation in the page. Their forms own vee-validate state, local Zod validation and native Better Auth requests. Password bounds are shared with the server configuration. Sign-in checks for a nonempty password within the maximum length, while registration also enforces the minimum.
 
-Registration sends new and duplicate accounts to the same verification screen. Sign-in routes there when Better Auth returns `EMAIL_NOT_VERIFIED`. After credential sign-in, Better Auth updates the observer and the guest guard replaces the history entry with the validated destination.
+Registration sends new and duplicate accounts to the same verification screen. Sign-in routes there when Better Auth returns `EMAIL_NOT_VERIFIED`. Once credentials are accepted, the form clears them, announces session confirmation and blocks duplicate submissions. The guest guard replaces the history entry with the validated destination when Better Auth publishes the session, or offers a session retry if the read fails.
 
 ### Verification and password recovery screens
 

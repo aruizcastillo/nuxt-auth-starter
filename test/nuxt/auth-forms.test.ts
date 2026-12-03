@@ -30,11 +30,11 @@ vi.mock('~/lib/auth-client', async importOriginal => ({
   },
 }))
 
-const observe = (id?: string) => ({
-  data: id ? { user: { id } } : null, error: null, isPending: false, isRefetching: false, refetch,
+const observe = (id?: string, error: { status: number } | null = null) => ({
+  data: id ? { user: { id } } : null, error, isPending: false, isRefetching: false, refetch,
 })
 const session = shallowRef(observe())
-mockNuxtImport('useBrowserSession', () => () => session)
+mockNuxtImport('useClientSession', () => () => session)
 
 beforeEach(() => {
   session.value = observe()
@@ -68,10 +68,10 @@ describe('credential forms', () => {
     expect(signIn).not.toHaveBeenCalled()
   })
 
-  it('blocks concurrent sign-in, preserves password spaces and lets a rejected request be retried', async () => {
+  it('blocks duplicate sign-in through session confirmation and offers a retry if the read fails', async () => {
     const pending = Promise.withResolvers<{ data: null, error: { code: string, status: number } }>()
     signIn.mockReturnValueOnce(pending.promise).mockResolvedValueOnce({ data: { redirect: false }, error: null })
-    const wrapper = await mountSuspended(SignInForm)
+    const wrapper = await mountSuspended(SignInPage, { route: '/sign-in' })
     const email = wrapper.get<HTMLInputElement>('input[name="email"]')
     const password = wrapper.get<HTMLInputElement>('input[name="password"]')
     const form = wrapper.get('form')
@@ -89,11 +89,25 @@ describe('credential forms', () => {
     await vi.waitFor(() => expect(button.element.disabled).toBe(false))
     expect(wrapper.get('[role="alert"]').text()).toBe('The email address or password is incorrect.')
     expect(email.element.value).toBe('person@example.test')
-    expect(wrapper.emitted('success')).toBeUndefined()
 
     await form.trigger('submit')
-    await vi.waitFor(() => expect(wrapper.emitted('success')).toEqual([[]]))
+    await vi.waitFor(() => expect(button.text()).toBe('Confirming your session…'))
+    expect(wrapper.get('[role="status"]:not([aria-hidden])').text()).toBe('Confirming your session…')
+    expect(button.element.disabled).toBe(true)
     expect(password.element.value).toBe('')
+    expect(wrapper.vm.$router.currentRoute.value.path).toBe('/sign-in')
+    await form.trigger('submit')
+    expect(signIn).toHaveBeenCalledTimes(2)
+
+    session.value = { ...observe(), isPending: true, isRefetching: true }
+    await form.trigger('submit')
+    expect(button.element.disabled).toBe(true)
+    session.value = observe(undefined, { status: 503 })
+    await vi.waitFor(() => expect(wrapper.get('[role="alert"]').text()).toContain('check your session'))
+    expect(button.element.disabled).toBe(false)
+    await wrapper.get('[role="alert"] + button').trigger('click')
+    expect(refetch).toHaveBeenCalledOnce()
+    expect(signIn).toHaveBeenCalledTimes(2)
   })
 
   it.each([
@@ -109,7 +123,6 @@ describe('credential forms', () => {
 
     await vi.waitFor(() => expect(wrapper.get('[role="alert"]').text()).toBe(message))
     expect(wrapper.get<HTMLButtonElement>('button[type="submit"]').element.disabled).toBe(false)
-    expect(wrapper.emitted('success')).toBeUndefined()
   })
 
   it.each([7, 8, 128, 129])('checks the %i-character registration password boundary', async (length) => {

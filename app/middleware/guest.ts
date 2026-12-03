@@ -6,6 +6,6 @@ export default defineNuxtRouteMiddleware((to) => {
   const nuxtApp = useNuxtApp()
   if (nuxtApp.isHydrating && nuxtApp.payload.serverRendered) return
 
-  const destination = guestDestination(useBrowserSession()?.value, to.query.redirect)
+  const destination = guestDestination(useClientSession()?.value, to.query.redirect)
   if (destination) return navigateTo(destination, { replace: true })
 })

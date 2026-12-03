@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import {
   UserRound,
-  ChevronsUpDown,
   LogOut,
 } from '@lucide/vue'
 
@@ -55,10 +54,6 @@ const initial = computed(() => Array.from((props.user.name.trim() || props.user.
         <span class="truncate font-medium">{{ user.name }}</span>
         <span class="truncate text-xs">{{ user.email }}</span>
       </span>
-      <ChevronsUpDown
-        class="ml-auto size-4 group-data-[collapsible=icon]:hidden"
-        aria-hidden="true"
-      />
     </DropdownMenuTrigger>
     <DropdownMenuContent
       class="w-(--reka-dropdown-menu-trigger-width) min-w-56 rounded-lg"

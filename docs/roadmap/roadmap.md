@@ -5,7 +5,7 @@ This file describes remaining scope, dependencies and acceptance criteria. Curre
 ## Scope and acceptance
 
 - **Requirements:** Phases 4–12 cover the first version's email/password, verification, recovery, sessions and authorization, including mandatory security and quality outcomes. [Planned future work](#planned-future-work) and [planned maintenance](#planned-maintenance) are separate from first-version requirements and never gate production release.
-- **Agreed decisions:** preserve [Better Auth ownership](../decisions/001-better-auth.md), [Neon HTTP and transaction constraints](../decisions/002-neon-http.md), [disabled cookie caching](../decisions/003-cookie-cache-disabled.md), [versioned migrations](../decisions/004-versioned-migrations.md), [HTTP-boundary background execution](../decisions/005-background-tasks.md), server-side authorization and the [safe-return policy](../authentication.md#session-aware-navigation). [Phase 6.1](#phase-6-1) sets the route, rendering and UI session contracts. [Phase 8](#phase-8) builds on them for shell navigation and SEO. ADR 001's future linking policy applies only when the optional extension is implemented.
+- **Agreed decisions:** preserve [Better Auth ownership](../decisions/001-better-auth.md), [disabled cookie caching](../decisions/003-cookie-cache-disabled.md), [versioned migrations](../decisions/004-versioned-migrations.md), [HTTP-boundary background execution](../decisions/005-background-tasks.md), server-side authorization and the [safe-return policy](../authentication.md#session-aware-navigation). [ADR 002](../decisions/002-neon-http.md) governs database access until the driver change passes [Phase 6.5](#phase-6-5). [Phase 6.1](#phase-6-1) sets the route, rendering and UI session contracts. [Phase 8](#phase-8) builds on them for shell navigation and SEO. ADR 001's future linking policy applies only when the optional extension is implemented.
 - **Technical proposals:** choices explicitly marked for evaluation remain open decisions. The [scope exclusions](#out-of-scope) apply throughout.
 
 Validation follows [testing scope](../testing.md#validation-scope). Tests accompany implementation and Phase 9 completes coverage and CI. Phase 11 owns real Preview, provider and serverless acceptance. All applicable Preview gates precede production promotion, and production smoke checks gate release acceptance.
@@ -28,7 +28,7 @@ Keep the same-origin Better Auth client, `auth` and `guest` navigation rules, al
 
 ### Goal
 
-Use the native Better Auth session throughout the account UI and finish the localized credential flows.
+Use the native Better Auth session throughout the account UI, finish the localized credential flows and make password resets atomic in PostgreSQL.
 
 ### Preconditions
 
@@ -89,6 +89,17 @@ See the [hybrid rendering checks](../testing.md#hybrid-rendering-checks) for the
 - [ ] Reuse the existing email delivery, localization and background execution contracts.
 - [ ] Cover all three registration scenarios and email-delivery failures with meaningful HTTP tests.
 
+<a id="phase-6-5"></a>
+
+### 5. Adopt node-postgres and verify auth transactions.
+
+- [ ] After form acceptance and repeated registration, replace Neon HTTP with `pg` and `drizzle-orm/node-postgres` behind the existing server database entry point on Nuxt 4 / Nitro 2. Keep Neon as the reference provider and preserve typed relations, schema, migrations and the [environment contract](../../README.md#environment-configuration). Verify TLS with the existing pooled runtime and direct migration URLs.
+- [ ] Verify compatible versions of `pg`, its types, Drizzle ORM/Kit and the Better Auth Relations v2 adapter. Resolve the [RC.4 transaction cleanup defect](https://github.com/drizzle-team/drizzle-orm/issues/6114) before adoption. Verify the pool can serve the next request after a failed `BEGIN` or lost transaction connection.
+- [ ] Lazily share one bounded pool per Nitro instance. Set connection and idle timeouts, handle idle-client errors safely and drain the pool on shutdown. Keep Better Auth's email callback bound to its request. Prerendering and auth schema generation must work offline.
+- [ ] Enable adapter transactions and test the native reset endpoint on the guarded disposable database. Force the password write to fail and verify that the old password, prior sessions and reset link still work. Retry with that link and verify that success consumes it, changes the password and revokes prior sessions.
+- [ ] Cover registration with the HTTP fixtures, including dispatch of email after commit and suppression on rollback. Verify CLI and test teardown releases any opened connections, Kit can migrate through the direct URL, and schema generation produces no drift. Run lint, typecheck, the full suite and a separate production build.
+- [ ] On acceptance, supersede ADR 002 and align the repository instructions, setup guide and affected topic documents with the verified driver and transaction guarantees. [Phase 11](#phase-11) owns Vercel pool integration and deployed acceptance.
+
 ### Cross-flow acceptance
 
 - [ ] Update [authentication](../authentication.md) and [testing](../testing.md) with the implemented session, profile, sign-out and repeated-registration behavior.
@@ -104,7 +115,7 @@ Establish an updated, secure framework baseline and prepare the starter for Nuxt
 
 ### Preconditions
 
-- Phase 6 session consolidation and UI acceptance are complete on the current baseline. Review the dependency upgrade separately so regressions can be attributed to it.
+- Phase 6 session, UI and PostgreSQL transaction checks pass on the current baseline. Review the framework upgrade separately so regressions can be attributed to it.
 
 ### 1. Update framework dependencies.
 
@@ -132,7 +143,7 @@ Establish an updated, secure framework baseline and prepare the starter for Nuxt
 
 - [ ] Run lint, typecheck, existing automated tests and production compilation.
 - [ ] Verify public and auth SSG output and hydration, private CSR navigation, native browser session transitions, Nitro auth and email delivery. Recheck locale detection and persistence on direct entry.
-- [ ] Preserve the existing authentication, database, authorization and email delivery contracts.
+- [ ] Preserve the authentication, database, authorization and email delivery contracts. Recheck pool reuse, shutdown and the Phase 6.5 rollback cases on the upgraded Nitro runtime.
 - [ ] Update affected documentation, recording the adopted runtime, compatibility decisions and remaining migration limitations.
 
 <a id="phase-8"></a>
@@ -284,6 +295,7 @@ Own real-infrastructure acceptance: isolated Preview, external providers, releas
 
 ### 4. Accept the controlled Preview and real providers.
 
+- [ ] Verify the Node.js runtime and Fluid Compute settings. Review `attachDatabasePool` for the deployed preset and integrate pool lifecycle handling at the Vercel boundary. Exercise concurrent requests, an idle interval and a subsequent request to confirm connection reuse, idle release and recovery within the Neon connection budget. See [Vercel's pool guidance](https://vercel.com/kb/guide/connection-pooling-with-functions).
 - [ ] On the tested commit, complete registration → real verification → sign-in → account refresh/edit → sign-out, and recovery → new sign-in with all prior sessions revoked.
 - [ ] Introduce and verify any required localized HTTP-boundary serverless bridge, then confirm real Resend receipt, correct usable links and background completion after HTTP response and sanitized rejection/failure reporting, as specified in [background-task acceptance](../deployment.md#background-tasks). Verify function budget/serverless lifetime limits; `waitUntil` does not promise durable delivery.
 - [ ] Verify deployed origins/CSRF, HTTPS cookies, safe redirects, anonymous/cross-user denial, credential verification and rate limiting across function requests with trustworthy IP handling.
@@ -337,7 +349,7 @@ Make setup reproducible from a clean clone, finish canonical documentation and r
 
 ## Dependency chain
 
-Foundation and server authorization contract (Phases 1–4) → client sessions/page access (5) → route architecture, native UI session and credential flows (6) → framework upgrade and compatibility (7) → reusable shell, navigation and SEO (8) → coverage/CI (9) → security controls/runbook (10) → final Preview acceptance and production release (11) → reproducibility/cleanup (12).
+Foundation and server authorization contract (Phases 1–4) → client sessions/page access (5) → routes, account UI and transactional credential flows (6) → framework upgrade and compatibility (7) → reusable shell, navigation and SEO (8) → coverage/CI (9) → security controls/runbook (10) → final Preview acceptance and production release (11) → reproducibility/cleanup (12).
 
 Preview provisioning/provider acceptance may begin before Phase 10 is complete. Phase 10 prepares controls/runbooks; Phase 11 accepts them in the deployed environment. Phase 12 may share Phase 11's clean-checkout deployment evidence.
 

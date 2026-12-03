@@ -43,6 +43,8 @@ Use `z.literal(0)` to validate `event.url.searchParams.size`. Nuxt 4.6.1's parse
 
 ### Session-aware navigation
 
+This section describes the current implementation. The planned route and session changes are tracked in [Phase 6.1](roadmap/roadmap.md#phase-6-1).
+
 The same-origin Vue client uses Better Auth's [`useSession(useFetch)` integration](https://better-auth.com/docs/integrations/nuxt#use-the-session). Better Auth 1.7.27 resolves the session path relative to the app when `baseURL` is inferred. Nuxt forwards the incoming request on SSR and reuses the navigation result during hydration. The fetch keeps Better Auth's signal, uses an explicit Nuxt key for invalidation and serializes only whether a session resolved.
 
 The `auth` middleware protects `/account`. The `guest` middleware redirects authenticated users away from `/sign-in` and `/register`. Both set private, no-store headers on server-rendered responses and redirects. A session lookup failure surfaces a retryable error. Verification and password recovery pages remain reachable regardless of session state.

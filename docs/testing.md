@@ -36,6 +36,8 @@ For a local browser check, sign in with a disposable verified account, reload `/
 
 ## HTTP coverage
 
+[Phase 6.1](roadmap/roadmap.md#phase-6-1) defines the replacement acceptance criteria for account rendering and session reads. The checks below cover the current implementation.
+
 `test/e2e/auth-server.test.ts` builds and starts Nitro against the explicitly allowlisted disposable database. The suite registers its own email fixture. The fixture plugin runs before the application's scanned startup plugin, so the initialized sender captures only intercepted provider fetch.
 
 Credential tests cover validation, bounds, native normalization/hash persistence, generic duplicate registration, cookie attributes, expiry and sign-out. Successful credential sessions follow captured native verification links; database flags are never used to bypass verification. The registration callback returns to the sign-in page with the requested destination, including its query and fragment. The suite checks the invalid-link notice and account fallback. Registration and verification create no session; sign-in before verification returns 403.

@@ -28,32 +28,51 @@ Derive identity from the Better Auth session on the server. Apply any resource-s
 
 Validate custom query parameters and bodies with Zod at the handler boundary. Define the accepted fields explicitly, reject unexpected fields and pass only validated writable properties to persistence. A custom mutation must enforce its own origin and CSRF protections. Better Auth owns validation, trusted-origin checks, CSRF protection and response contracts for its native endpoints.
 
-### Current-account endpoint contract
-
-`GET /api/account` exposes a read-only projection of the current user. The route sets `Cache-Control: private, no-store` before session lookup or query validation so it applies to success and errors. Keep the route outside prerendering, cached handlers and shared SWR or ISR rules.
-
-| Result | Condition |
-| --- | --- |
-| `200` | A valid session and an empty query. Return exactly `{ user: { id, name, email, emailVerified } }` from `requireSession(event)`. A valid session grants access with either value of `emailVerified`. |
-| `401` with `data.code: UNAUTHENTICATED` | Better Auth finds no valid session. This takes precedence over input validation. |
-| `400` | A valid session and at least one query parameter. Use a generic validation error and keep submitted values out of the response. |
-| `5xx` | Session lookup fails. Use the server error path with sanitized response details. |
-
-Use `z.literal(0)` to validate `event.url.searchParams.size`. Nuxt 4.6.1's parsed query helper filters certain parameter names, so validating its result against an empty object would miss some inputs.
-
 ### Session-aware navigation
 
-The same-origin Vue client uses Better Auth's [`useSession(useFetch)` integration](https://better-auth.com/docs/integrations/nuxt#use-the-session). Better Auth 1.7.27 resolves the session path relative to the app when `baseURL` is inferred. Nuxt forwards the incoming request on SSR and reuses the navigation result during hydration. The fetch keeps Better Auth's signal, uses an explicit Nuxt key for invalidation and serializes only whether a session resolved. The account page fetches its display data separately through `/api/account`.
+The home and credential pages are prerendered. `/app` and `/app/account` render in the browser. Direct requests receive a generic document, and Nitro still authorizes protected API requests independently of page navigation.
 
-The `auth` middleware protects `/account`. The `guest` middleware redirects authenticated users away from `/sign-in` and `/register`. Both set private, no-store headers on server-rendered responses and redirects. A session lookup failure surfaces a retryable error. Verification and password recovery pages remain reachable regardless of session state.
+The [client plugin](../app/plugins/auth-session.client.ts) starts one Better Auth [`useSession()` observer](https://better-auth.com/docs/integrations/nuxt#use-the-session) per browser app. Route guards, the private layout and account UI share that reference. Better Auth reads `/api/auth/get-session` and owns updates on sign-in, focus and cross-tab events.
 
-The optional `redirect` query accepts a single local destination. `safeRedirect()` allows `/` and `/account`, preserves valid query strings and fragments, and otherwise defaults to `/account`. Credential forms use that same contract when implemented in [Phase 6](roadmap/roadmap.md#phase-6).
+The `auth` middleware redirects a confirmed guest before entering `/app` or `/app/account`. While the initial session is pending or unavailable, the private layout shows loading or a read-only retry instead of mounting its content. A settled absence on the current private route, including expiry or revocation reported by the observer, redirects to sign-in. Recoverable background read failures keep the existing view and disable profile writes until the read succeeds.
 
-The account view subscribes to Better Auth's native Vue session observer in the browser. This activates the library's focus and cross-tab listeners. An observed revocation or an account `401` clears the account and navigation data before returning to sign-in, where the native session check resolves current access. Successful native sign-out also clears the view. An error returned to the browser leaves the current account view available for a retry. Better Auth can clear the browser cookie after logging a database deletion failure, so verify database revocation by testing the previous session against the protected endpoint.
+The `guest` middleware redirects signed-in visitors away from `/sign-in` and `/register` during browser navigation. After the shared HTML hydrates, the credential pages apply the same redirect when the observer resolves a session. A lookup failure exposes a retry. Verification and password recovery pages remain reachable with an active session.
+
+The optional `redirect` query accepts a single local destination. `safeRedirect()` allows `/`, `/app` and `/app/account`, preserves valid query strings and fragments, and otherwise defaults to `/app`. The links between the credential screens preserve the validated destination.
+
+The user menu delegates native `signOut` to the layout, which blocks duplicate submissions through any follow-up check. A native `success: true` response hides the private view and replaces the document with `/sign-in`, giving the new app instance a fresh session observer. Confirmed absence during sign-out also takes the user to `/sign-in`. After an uncertain response, the observer refetches the session and the layout waits for the current read, including when a focus or cross-tab event replaces the original read. A failed lookup offers a retry of the read. An explicit rejection or a confirmed active session after the check allows another sign-out attempt.
+
+A confirmed identity change immediately frees the menu for the new account and discards results from the previous attempt. Better Auth can clear the browser cookie after logging a database deletion failure, so verify database revocation by replaying the previous session against the protected endpoints.
+
+### Application layout
+
+The public header links to `/app/account`. Both private pages use Nuxt's `application` layout and its [Sidebar 07 navigation](https://www.shadcn-vue.com/blocks/sidebar#sidebar-07). Public and authentication pages use the default layout.
+
+The sidebar footer shows the session user's name, email and one initial, using the email when the name is blank. The menu links to Account and delegates sign-out to the layout.
+
+On desktop, the sidebar collapses to icons and keeps the user's initial visible. The layout reads the seven-day `sidebar_state` preference in the browser and updates it when the sidebar is toggled. On mobile, the sidebar opens as a modal. It starts closed on each visit and closes when Account or Sign out is selected or the viewport switches to desktop.
+
+### Credential screens
+
+`/register` and `/sign-in` compose their cards and navigation in the page. Their forms own vee-validate state, local Zod validation and native Better Auth requests. Password bounds are shared with the server configuration. Sign-in checks for a nonempty password within the maximum length, while registration also enforces the minimum.
+
+Registration sends new and duplicate accounts to the same verification screen. Sign-in routes there when Better Auth returns `EMAIL_NOT_VERIFIED`. Once credentials are accepted, the form clears them, announces session confirmation and blocks duplicate submissions. The guest guard replaces the history entry with the validated destination when Better Auth publishes the session, or offers a session retry if the read fails.
+
+### Verification and password recovery screens
+
+`/verify-email` pre-fills the email address from the preceding registration or sign-in using one-time client memory. Direct visits and reloads start with an empty field. The verification and recovery request forms use native `sendVerificationEmail` and `requestPasswordReset`. Both acknowledge accepted requests generically, permit manual retries and honor the native retry interval on HTTP 429.
+
+Verification links return to `/sign-in` with the validated destination. After hydration, a recognized verification-link error offers a way to request a new link. A signed-in visitor can return to Account from the verification screen.
+
+Recovery links land on `/reset-password`. The response uses `Cache-Control: private, no-store` and `Referrer-Policy: no-referrer`. The browser reads the query after hydration and sends the token and new password in the native request body. The confirmation field stays in the form. When Nuxt renders this route on demand in development, it removes the token-bearing URL from the hydration payload. Invalid, expired and used tokens lead back to the recovery request. After success, the page removes the token from the URL and refetches the native session. It offers Account if a session remains active and sign-in otherwise.
 
 ### Profile edits through Better Auth
 
-[Phase 6](roadmap/roadmap.md#phase-6) uses native `updateUser` for display-name edits. Scope a Better Auth [before hook](https://better-auth.com/docs/concepts/hooks#before-hooks) to `/update-user` and validate a body containing only `name`. The native endpoint also accepts `image`, so enforce the field allowlist on the server. Use Better Auth's `APIError` for validation failures and preserve the native session and origin checks and success response. The name constraints are part of the Phase 6 form contract.
+`/app/account` displays the email and its verification status as read-only values. The display-name form shares a Zod schema with the server. It trims surrounding whitespace and requires 1–100 Unicode code points. The rule applies to profile edits.
+
+The form calls native `updateUser`. A Better Auth [before hook](https://better-auth.com/docs/concepts/hooks#before-hooks) on `/update-user` accepts only `{ name }` and passes the normalized value to the endpoint. Invalid bodies rejected by the schema receive HTTP 400 `INVALID_PROFILE_UPDATE`. Better Auth derives the user from the session and retains its origin checks and native `{ status: true }` response.
+
+A rejected save keeps the draft. After the endpoint confirms success, Better Auth refreshes the session used by the form and menu. If that read fails, the form stays mounted with its save confirmation, and retry only repeats the read. A confirmed session loss or change of user aborts pending saves and resets the editor, including when the observer returns to the original identity within the same render cycle. Aborting a pending save in the browser leaves any write already applied by the server in place.
 
 ## Configuration and initialization
 
@@ -68,7 +87,9 @@ A synchronous Nitro plugin initializes the email transport once per runtime from
 | Nuxt development, partial or invalid settings | Fail initialization with a sanitized configuration error. |
 | Production server, including Preview | Require valid provider settings at initialization. |
 
-The development transport writes the recipient, purpose and plain-text message with its complete native link directly to the server's standard output. Use it in a local terminal and keep that output private. Open the printed link to complete the normal Better Auth verification or recovery flow. After changing provider settings, restart the runtime to initialize the transport.
+The development transport writes the recipient, purpose and plain-text message with its complete native link directly to the server's standard output. Start `pnpm dev --no-tui` to stream the output and look for `[auth-email:development]` after submitting a new registration, verification resend or password reset request. The interactive terminal folds output into its log history. [Nuxt dev command](https://nuxt.com/docs/4.x/api/commands/dev#disabling-the-ui)
+
+Use **Resend verification email** on `/verify-email` to request another link for an unverified address. Duplicate registration returns the generic confirmation without triggering a send. Keep the local terminal output private and open the printed link to complete verification or recovery. Restart the runtime after changing provider settings.
 
 ### Verification and recovery delivery
 

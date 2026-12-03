@@ -28,11 +28,32 @@ export default defineNuxtConfig({
     resendApiKey: '',
     emailFrom: '',
   },
+  routeRules: {
+    '/**': { prerender: true },
+
+    '/api/**': { prerender: false },
+
+    '/app': { ssr: false, prerender: false },
+    '/app/**': { ssr: false, prerender: false },
+
+    '/reset-password': {
+      headers: {
+        'cache-control': 'private, no-store',
+        'referrer-policy': 'no-referrer',
+      },
+    },
+  },
+
   compatibilityDate: '2025-07-15',
 
   nitro: {
+    prerender: {
+      crawlLinks: true,
+      routes: ['/verify-email', '/reset-password'],
+    },
+
     vercel: {
-      // Nitro 2.13.4's automatic version mapping stops at Node 22.
+    // Nitro 2.13.4's automatic version mapping stops at Node 22.
       functions: { runtime: 'nodejs24.x' },
     },
   },

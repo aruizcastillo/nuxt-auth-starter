@@ -1,8 +1,11 @@
-import { safeRedirect } from '#shared/utils/safe-redirect'
+import { guestDestination } from '~/lib/session-access'
 
-export default defineNuxtRouteMiddleware(async (to) => {
+export default defineNuxtRouteMiddleware((to) => {
+  if (import.meta.server) return
+
   const nuxtApp = useNuxtApp()
-  if (await useNavigationSession()) {
-    return nuxtApp.runWithContext(() => navigateTo(safeRedirect(to.query.redirect)))
-  }
+  if (nuxtApp.isHydrating && nuxtApp.payload.serverRendered) return
+
+  const destination = guestDestination(useClientSession()?.value, to.query.redirect)
+  if (destination) return navigateTo(destination, { replace: true })
 })

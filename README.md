@@ -164,7 +164,7 @@ The current Neon implementation uses the HTTP driver for stateless, serverless-f
 
 Better Auth is exposed at `/api/auth` and stores users, sessions, accounts and verification records in PostgreSQL. Follow the environment and database setup above.
 
-See [authentication](docs/authentication.md) for credential verification, account access and session-aware navigation, and [Phase 9](docs/roadmap/roadmap.md#phase-9) for real email and deployment acceptance.
+See [authentication](docs/authentication.md) for credential verification, account access and session-aware navigation, and [Phase 11](docs/roadmap/roadmap.md#phase-11) for real email and deployment acceptance.
 
 ## Development commands
 
@@ -176,7 +176,7 @@ See [authentication](docs/authentication.md) for credential verification, accoun
 | `pnpm test` | Run Vitest in watch mode. |
 | `pnpm test:run --project unit` | Run database-independent unit tests for quick feedback. |
 | `pnpm test:run` | Run the complete suite, including the HTTP tests' internal build. |
-| `pnpm build` | Create a production build. |
+| `pnpm build` | Create the production Nitro server build. |
 | `pnpm preview` | Preview the production build locally. |
 | `pnpm db:generate` | Generate migrations from schema changes. |
 | `pnpm db:migrate` | Apply committed migrations. |
@@ -201,7 +201,7 @@ pnpm preview
 
 The reference deployment target is Vercel with Neon PostgreSQL.
 
-See [deployment](docs/deployment.md) for the current environment requirements. The complete production deployment workflow is covered by [Phase 9](docs/roadmap/roadmap.md#phase-9).
+See [deployment](docs/deployment.md) for the current environment requirements. The complete production deployment workflow is covered by [Phase 11](docs/roadmap/roadmap.md#phase-11).
 
 ### Build performance on Windows
 

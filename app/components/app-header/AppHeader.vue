@@ -14,7 +14,11 @@ const { t } = useI18n()
           to="/"
           :aria-label="t('app.name')"
         >
-          <AppLogo aria-hidden="true" />
+          <AppLogo
+            aria-hidden="true"
+            width="40px"
+            height="auto"
+          />
         </NuxtLink>
 
         <div class="flex items-center gap-1">
@@ -23,13 +27,9 @@ const { t } = useI18n()
             size="sm"
             as-child
           >
-            <a
-              href="https://example.com"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              example.com!
-            </a>
+            <NuxtLink to="/app/account">
+              {{ t('navigation.account') }}
+            </NuxtLink>
           </UiButton>
         </div>
       </div>

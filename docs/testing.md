@@ -26,11 +26,21 @@ The same project exercises the user menu outside the sidebar, its localized acti
 
 Profile tests cover the Unicode name limit, localized field errors and focus, draft retention and duplicate submissions. They also cover a confirmed save followed by a failed session read, a read-only retry that updates both the form and menu, and isolation from late responses after a session switches users. Unit tests use the installed Better Auth observer with a simulated transport to confirm that network failures and HTTP 403 and 503 retain the previous user, while HTTP 401 and an anonymous response clear it.
 
-For a local browser check, sign in with a disposable verified account, reload `/app/account` and open `/app/account?tab=profile` in a second tab. Sign out from the first tab. Check that the second tab reaches sign-in with its return destination. Go back in the first tab and revisit Account, then reload. Each visit after sign-out should leave account data unavailable. Automated browser coverage belongs to [Phase 9](roadmap/roadmap.md#phase-9).
-
 ## Hybrid rendering checks
 
-Run `pnpm lint`, `pnpm typecheck`, `pnpm test:run --project unit test/unit/safe-redirect.test.ts` and `pnpm build` for Phase 6.1.1. Inspect the built HTML and payloads for `/`, `/sign-in`, `/register`, `/verify-email`, `/forgot-password` and `/reset-password`. Preview the server build and verify that both private routes return a generic client entry, and that recovery retains its cache and referrer headers. In a browser, open a recovery link and check that the form renders after hydration. Check [locale selection](i18n.md#locale-selection) on direct entry, navigation between public and private routes, and reload.
+Run lint, typecheck, the `unit` and `nuxt` projects, and the mounted [auth HTTP tests](#http-coverage). Build the actual production artifact with `pnpm build --preset node-server --dotenv .env.prerender-check` in a shell without private runtime variables. Keep `.env.prerender-check` absent so Nuxt skips local dotenv settings during this check.
+
+Start the compiled server on loopback with the [disposable database](#test-target-and-commands), a fresh auth secret and a matching HTTPS auth origin. Nitro accepts the temporary TLS certificate and key as PEM values in `NITRO_SSL_CERT` and `NITRO_SSL_KEY`. For local browser automation, a Node preload can install the existing [email fixture](../test/fixtures/email-provider.ts) before importing the built server and read captured links over private IPC. Use separate browser contexts and clean up the accounts created for the run.
+
+| Check | Expected result |
+| --- | --- |
+| Shared HTML and payloads | `/`, `/sign-in`, `/register`, `/verify-email`, `/forgot-password` and `/reset-password` each have one prerendered document in the default language. HTTP serves the same document to a guest and two authenticated users with different preferences, without visitor cookies in the response or private data in the body. |
+| Private entry and returns | `/app` and `/app/account` return generic CSR documents. Guests see pending access before being sent to sign-in. A successful sign-in preserves a safe query and fragment, and an unsafe destination falls back to `/app`. Both routes load and reload with an active session. |
+| Verification and recovery | Native links resolve after hydration. The reset page sends `Cache-Control: private, no-store` and `Referrer-Policy: no-referrer`, removes the token after a successful reset and offers another request when the link has been used. |
+| Locale and hydration | A supported cookie takes precedence over the browser language, with English as the fallback. An explicit choice survives SSG–CSR navigation in both directions and reload. The unprefixed URL, visible language and document `lang` agree, and the console stays free of hydration errors. |
+| Session isolation | Closing session A in one tab clears its view and draft in another. Back and reload keep private data unavailable. Signing in as B in the first context shows B’s data, and an independent B session remains active. The native API rejects writes by guests and by replayed expired or revoked sessions. |
+
+This matrix passed in Chromium on 2026-12-03 against the local production `node-server` build, with real Better Auth sessions on the disposable Neon branch and email intercepted by the fixture. The permanent browser suite and deployed cache checks belong to [Phase 9](roadmap/roadmap.md#phase-9) and [Phase 11](roadmap/roadmap.md#phase-11), respectively.
 
 ## Email transport coverage
 

@@ -57,8 +57,10 @@ Use the native Better Auth session throughout the account UI and finish the loca
 
 #### 6.1.3 Production build, browser and session isolation checks
 
-- [ ] Verify language choices survive navigation between SSG and CSR and a reload, with consistent hydration and document language.
-- [ ] Inspect production output for all public and auth pages. Generation must succeed without session lookups or visitor cookies. Keep identity, tokens and visitor preferences out of shared artifacts. Test direct entry to `/app` and `/app/account`, safe sign-in returns, verification and reset links, and authoritative API denial with guest, expired and revoked sessions.
+- [x] Verify language choices survive navigation between SSG and CSR and a reload, with consistent hydration and document language.
+- [x] Inspect production output for all public and auth pages. Generation must succeed without session lookups or visitor cookies. Keep identity, tokens and visitor preferences out of shared artifacts. Test direct entry to `/app` and `/app/account`, safe sign-in returns, verification and reset links, and authoritative API denial with guest, expired and revoked sessions.
+
+See the [hybrid rendering checks](../testing.md#hybrid-rendering-checks) for the local production acceptance matrix.
 
 ### 2. Preserve profile and sign-out behavior.
 

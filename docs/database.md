@@ -10,7 +10,7 @@ Neon is the default/reference implementation. Its HTTP driver, CLI, branches and
 
 `server/database/index.ts` is the public client boundary. It exports `createDatabase(databaseUrl: string)` and `Database = ReturnType<typeof createDatabase>`. Runtime auth, auth tooling and test helpers import through this entry point rather than directly from the provider. The type follows the selected implementation and preserves Drizzle's inference; it is not a generic driver interface.
 
-`server/database/providers/neon.ts` implements the reference factory. It constructs `drizzle({ client: neon(databaseUrl), relations })` using `@neondatabase/serverless` 1.2.0 and Drizzle ORM 1.0.0-rc.4. Constructing it does not execute a query; there is no persistent pool, global client, public database probe or startup query.
+`server/database/providers/neon.ts` implements the reference factory. It constructs `drizzle({ client: neon(databaseUrl), relations })` using `@neondatabase/serverless` 1.2.0 and Drizzle ORM 1.0.0-rc.6. Constructing it does not execute a query; there is no persistent pool, global client, public database probe or startup query.
 
 Server consumers obtain `useRuntimeConfig()` from `nuxt/server`, validate it with `parseDatabaseConfig` from `server/database/config.ts`, and pass `databaseUrl` to the factory. Validation requires a PostgreSQL protocol and hostname. Keep imports under `server/`; callers must handle driver errors without returning connection objects or credentials to clients.
 
@@ -47,7 +47,7 @@ Close that shell before selecting a real migration/test target. The committed mi
 
 ## Migration procedure
 
-Drizzle Kit 1.0.0-rc.4 owns migration generation and metadata. Its installed types and `generate --help`/`migrate --help` confirm the existing configuration and commands. Keep:
+Drizzle Kit 1.0.0-rc.6 owns migration generation and metadata. Its installed types and `generate --help`/`migrate --help` confirm the existing configuration and commands. Keep:
 
 - Schema: `server/database/schema/*.ts`.
 - Migrations: `server/database/migrations`.

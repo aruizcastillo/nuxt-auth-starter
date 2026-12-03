@@ -85,25 +85,36 @@ it('renders one initial and localized actions without a sidebar provider', async
   }
 })
 
-it('gates private content while the first session read is pending and retries a failed read', async () => {
+it.each([
+  { locale: 'en', pending: 'Checking your session…', error: 'We couldn’t check your session. Try again.', retry: 'Try again' },
+  { locale: 'es', pending: 'Comprobando tu sesión…', error: 'No se pudo comprobar tu sesión. Vuelve a intentarlo.', retry: 'Volver a intentar' },
+] as const)('gates private content and offers a localized session retry ($locale)', async ({ locale, pending, error, retry }) => {
   liveSession.value = { ...observe(null), isPending: true }
   const wrapper = await mountSuspended(App, { route: '/app/account' })
+  const i18n = wrapper.vm.$i18n
+  const originalLocale = i18n.locale
 
-  expect(wrapper.get('[role="status"]').text()).toBe('Loading your account…')
-  expect(wrapper.find('form').exists()).toBe(false)
-  liveSession.value = observe(null, { status: 503 })
-  await nextTick()
-  expect(wrapper.get('[role="alert"]').text()).toContain('We couldn\'t load your account')
-  expect(wrapper.find('[data-slot="sidebar-footer"]').exists()).toBe(false)
+  try {
+    await i18n.setLocale(locale)
+    expect(wrapper.get('[role="status"]').text()).toBe(pending)
+    expect(wrapper.find('form').exists()).toBe(false)
+    liveSession.value = observe(null, { status: 503 })
+    await nextTick()
+    expect(wrapper.get('[role="alert"]').text()).toBe(error)
+    expect(wrapper.find('[data-slot="sidebar-footer"]').exists()).toBe(false)
 
-  const retry = wrapper.findAll('button').find(button => button.text() === 'Try again')
-  if (!retry) throw new Error('Missing account retry button')
-  await retry.trigger('click')
-  await vi.waitFor(() => {
-    expect(wrapper.get('[data-slot="sidebar-footer"]').text()).toContain(user.email)
-    expect(wrapper.get('main').text()).toContain(user.email)
-  })
-  expect(refetch).toHaveBeenCalledOnce()
+    const retryButton = wrapper.get('[role="alert"] + div button')
+    expect(retryButton.text()).toBe(retry)
+    await retryButton.trigger('click')
+    await vi.waitFor(() => {
+      expect(wrapper.get('[data-slot="sidebar-footer"]').text()).toContain(user.email)
+      expect(wrapper.get('main').text()).toContain(user.email)
+    })
+    expect(refetch).toHaveBeenCalledOnce()
+  }
+  finally {
+    await i18n.setLocale(originalLocale)
+  }
 })
 
 it.each(['/sign-in', '/register'])('redirects an active session resolved after entry to %s', async (path) => {
@@ -117,6 +128,43 @@ it.each(['/sign-in', '/register'])('redirects an active session resolved after e
   await wrapper.get('[role="alert"] + button').trigger('click')
   await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/app'))
   expect(refetch).toHaveBeenCalledOnce()
+})
+
+it.each([
+  {
+    path: '/app/account?tab=profile#display-name',
+    middleware: 'auth',
+    content: '[role="status"]',
+    user: null,
+    destination: { path: '/sign-in', query: { redirect: '/app/account?tab=profile#display-name' } },
+  },
+  {
+    path: '/sign-in?redirect=/app/account',
+    middleware: 'guest',
+    content: 'form',
+    user,
+    destination: { path: '/app/account', query: {} },
+  },
+] as const)('redirects when the session resolves on a route with $middleware in its middleware array', async (testCase) => {
+  liveSession.value = { ...observe(null), isPending: true }
+  const wrapper = await mountSuspended(App, { route: '/' })
+  const router = wrapper.vm.$router
+  const record = router.resolve(testCase.path).matched.at(-1)
+  if (!record) throw new Error(`Missing route record for ${testCase.path}`)
+
+  const originalMiddleware = record.meta.middleware
+  record.meta.middleware = [() => {}, testCase.middleware]
+  try {
+    await router.push(testCase.path)
+    await vi.waitFor(() => expect(wrapper.find(testCase.content).exists()).toBe(true))
+    expect(router.currentRoute.value.fullPath).toBe(testCase.path)
+
+    liveSession.value = observe(testCase.user)
+    await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe(router.resolve(testCase.destination).fullPath))
+  }
+  finally {
+    record.meta.middleware = originalMiddleware
+  }
 })
 
 it('renders the menu for other layout content and signs out only once per attempt', async () => {

@@ -1,5 +1,5 @@
 import { authClient } from '~/lib/auth-client'
-import { sessionStatus, signInLocation } from '~/lib/session-access'
+import { hasSessionMiddleware, sessionStatus, signInLocation } from '~/lib/session-access'
 
 export function usePrivateAccess() {
   const session = useClientSession()
@@ -31,7 +31,7 @@ export function usePrivateAccess() {
   }
 
   watch([status, signingOut, router.currentRoute], ([state, pending, route]) => {
-    if (state !== 'guest' || pending || route.meta.middleware !== 'auth') return
+    if (state !== 'guest' || pending || !hasSessionMiddleware(route.meta.middleware, 'auth')) return
     return leave(signOutError.value === 'uncertain' ? undefined : route.fullPath)
   }, { immediate: true })
 

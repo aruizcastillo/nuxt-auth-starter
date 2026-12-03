@@ -176,7 +176,7 @@ See [authentication](docs/authentication.md) for credential verification, accoun
 | `pnpm test` | Run Vitest in watch mode. |
 | `pnpm test:run --project unit` | Run database-independent unit tests for quick feedback. |
 | `pnpm test:run` | Run the complete suite, including the HTTP tests' internal build. |
-| `pnpm build` | Create a production build. |
+| `pnpm build` | Create the production Nitro server build. |
 | `pnpm preview` | Preview the production build locally. |
 | `pnpm db:generate` | Generate migrations from schema changes. |
 | `pnpm db:migrate` | Apply committed migrations. |

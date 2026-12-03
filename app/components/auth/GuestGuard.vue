@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { guestDestination, sessionStatus } from '~/lib/session-access'
+import { guestDestination, hasSessionMiddleware, sessionStatus } from '~/lib/session-access'
 
 const session = useClientSession()
 const ready = useAuthLinkReady()
@@ -10,7 +10,7 @@ const status = computed(() => sessionStatus(session?.value))
 
 watch([ready, status, () => route.fullPath], ([hydrated]) => {
   if (!hydrated || router.currentRoute.value.fullPath !== route.fullPath) return
-  if (route.meta.middleware !== 'guest') return
+  if (!hasSessionMiddleware(route.meta.middleware, 'guest')) return
 
   const destination = guestDestination(session?.value, route.query.redirect)
   if (destination) return nuxtApp.runWithContext(() => navigateTo(destination, { replace: true }))

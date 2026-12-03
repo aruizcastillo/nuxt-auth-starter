@@ -25,6 +25,7 @@
     "signInDescription": "Introduce tu correo y tu contraseña para acceder a tu cuenta.",
     "signingIn": "Iniciando sesión…",
     "confirmingSignIn": "Confirmando tu sesión…",
+    "sessionLoading": "Comprobando tu sesión…",
     "register": "Crear una cuenta",
     "registerDescription": "Regístrate con tu dirección de correo electrónico.",
     "registering": "Creando la cuenta…",
@@ -76,8 +77,6 @@
   },
   "account": {
     "title": "Tu cuenta",
-    "loading": "Cargando tu cuenta…",
-    "loadError": "No se pudo cargar tu cuenta. Vuelve a intentarlo.",
     "displayName": "Nombre visible",
     "verification": "Verificación del correo",
     "verified": "Verificado",

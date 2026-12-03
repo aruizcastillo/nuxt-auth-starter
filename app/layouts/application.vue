@@ -37,7 +37,7 @@ const { user, status, refetch, signingOut, signOutError, leaving, signOut } = us
           class="mb-4"
         >
           <p role="alert">
-            {{ $t(signOutError === 'uncertain' || status !== 'error' ? 'account.signOutError' : 'account.loadError') }}
+            {{ $t(signOutError === 'uncertain' || status !== 'error' ? 'account.signOutError' : 'auth.errors.sessionLookup') }}
           </p>
           <div v-if="signOutError === 'uncertain' || status === 'error'">
             <UiButton
@@ -60,7 +60,7 @@ const { user, status, refetch, signingOut, signOutError, leaving, signOut } = us
   >
     <template v-if="status === 'error' && !leaving">
       <p role="alert">
-        {{ $t('account.loadError') }}
+        {{ $t('auth.errors.sessionLookup') }}
       </p>
       <div>
         <UiButton
@@ -75,7 +75,7 @@ const { user, status, refetch, signingOut, signOutError, leaving, signOut } = us
       v-else
       role="status"
     >
-      {{ $t(signingOut ? 'account.signingOut' : 'account.loading') }}
+      {{ $t(signingOut ? 'account.signingOut' : 'auth.sessionLoading') }}
     </p>
   </UiPageContainer>
 </template>

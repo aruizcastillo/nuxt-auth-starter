@@ -25,6 +25,7 @@
     "signInDescription": "Enter your email and password to access your account.",
     "signingIn": "Signing in…",
     "confirmingSignIn": "Confirming your session…",
+    "sessionLoading": "Checking your session…",
     "register": "Create an account",
     "registerDescription": "Register with your email address.",
     "registering": "Creating account…",
@@ -76,8 +77,6 @@
   },
   "account": {
     "title": "Your account",
-    "loading": "Loading your account…",
-    "loadError": "We couldn't load your account. Try again.",
     "displayName": "Display name",
     "verification": "Email verification",
     "verified": "Verified",

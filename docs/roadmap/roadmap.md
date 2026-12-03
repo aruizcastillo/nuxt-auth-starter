@@ -62,6 +62,8 @@ Use the native Better Auth session throughout the account UI and finish the loca
 
 See the [hybrid rendering checks](../testing.md#hybrid-rendering-checks) for the local production acceptance matrix.
 
+<a id="phase-6-2"></a>
+
 ### 2. Preserve profile and sign-out behavior.
 
 - [ ] Keep the sidebar, mobile navigation, presentational `UserMenu` and name-only `updateUser` form with its server-side allowlist. After a successful save, reflect the native session's name in both menu and editor. Retry a failed read without resubmitting a confirmed write.

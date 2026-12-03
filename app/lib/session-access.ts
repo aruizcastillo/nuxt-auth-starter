@@ -1,3 +1,4 @@
+import type { RouteMeta } from 'vue-router'
 import { safeRedirect } from '#shared/utils/safe-redirect'
 
 type SessionSnapshot = {
@@ -5,6 +6,10 @@ type SessionSnapshot = {
   isRefetching: boolean
   error: { status?: number } | null
   data: unknown
+}
+
+export function hasSessionMiddleware(middleware: RouteMeta['middleware'], name: 'auth' | 'guest') {
+  return Array.isArray(middleware) ? middleware.includes(name) : middleware === name
 }
 
 export function sessionStatus(session: SessionSnapshot | undefined) {

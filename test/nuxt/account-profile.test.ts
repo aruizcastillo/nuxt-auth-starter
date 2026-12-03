@@ -71,7 +71,7 @@ it('prefills the profile and associates localized errors for the Unicode name li
   expect(refetch).not.toHaveBeenCalled()
 })
 
-it('keeps the draft after a rejected save and retries only the account read after a confirmed save', async () => {
+it('keeps the draft after a rejected save and retries only the session read after a confirmed save', async () => {
   const pending = Promise.withResolvers<{ data: null, error: { status: number } }>()
   updateUser.mockReturnValueOnce(pending.promise).mockResolvedValueOnce({ data: { status: true }, error: null })
   const wrapper = await mountAccount()
@@ -94,7 +94,7 @@ it('keeps the draft after a rejected save and retries only the account read afte
   await form.trigger('submit')
   await vi.waitFor(() => expect(wrapper.text()).toContain('Your name was saved.'))
   liveSession.value = liveUser(first, { status: 503 })
-  await vi.waitFor(() => expect(wrapper.get('[role="alert"]').text()).toContain('We couldn\'t load your account'))
+  await vi.waitFor(() => expect(wrapper.get('[role="alert"]').text()).toBe('We couldn’t check your session. Try again.'))
   expect(wrapper.get('form').element).toBe(form.element)
   expect(wrapper.text()).toContain('Your name was saved.')
   expect(button.element.disabled).toBe(true)

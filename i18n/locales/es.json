@@ -64,6 +64,7 @@
       "invalidCredentials": "El correo electrónico o la contraseña son incorrectos.",
       "rateLimited": "Demasiados intentos. Espera un momento y vuelve a intentarlo.",
       "signInFailed": "No se pudo iniciar sesión. Vuelve a intentarlo.",
+      "sessionLookup": "No se pudo comprobar tu sesión. Vuelve a intentarlo.",
       "registrationFailed": "No se pudo completar el registro. Vuelve a intentarlo.",
       "verificationLink": "Este enlace de verificación no es válido o ha caducado.",
       "emailRequestFailed": "No se pudo procesar la solicitud. Vuelve a intentarlo.",

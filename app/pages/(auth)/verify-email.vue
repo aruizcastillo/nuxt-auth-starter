@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { safeRedirect } from '#shared/utils/safe-redirect'
+import { sessionStatus } from '~/lib/session-access'
 
 const route = useRoute()
 const router = useRouter()
@@ -10,7 +11,9 @@ verificationEmail.value = ''
 const heading = useTemplateRef<HTMLHeadingElement>('heading')
 const signInLink = computed(() => ({ path: '/sign-in', query: { redirect: safeRedirect(route.query.redirect) } }))
 const callbackURL = computed(() => router.resolve(signInLink.value).fullPath)
-const signedIn = import.meta.client && !useNuxtApp().isHydrating && await useNavigationSession()
+const session = useBrowserSession()
+const ready = useAuthLinkReady()
+const signedIn = computed(() => ready.value && sessionStatus(session?.value) === 'authenticated')
 
 if (initialEmail) {
   onMounted(() => heading.value?.focus())

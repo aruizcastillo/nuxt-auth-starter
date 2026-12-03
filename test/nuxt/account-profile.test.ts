@@ -1,29 +1,28 @@
-import { mountSuspended, registerEndpoint } from '@nuxt/test-utils/runtime'
+import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
 import { enableAutoUnmount, flushPromises } from '@vue/test-utils'
-import { createError } from '#imports'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { h, shallowRef } from 'vue'
 import ApplicationLayout from '~/layouts/application.vue'
 import AccountPage from '~/pages/app/account.vue'
 
-const { updateUser, useSession } = vi.hoisted(() => ({ updateUser: vi.fn(), useSession: vi.fn() }))
-vi.mock('~/lib/auth-client', () => ({ authClient: { updateUser, useSession } }))
+const { updateUser, refetch } = vi.hoisted(() => ({ updateUser: vi.fn(), refetch: vi.fn() }))
+vi.mock('~/lib/auth-client', async (importOriginal) => {
+  const { authClient } = await importOriginal<typeof import('~/lib/auth-client')>()
+  return { authClient: { updateUser, useSession: authClient.useSession } }
+})
 
 const first = { id: 'profile-first', name: 'Ágata', email: 'agata@example.test', emailVerified: true }
 const second = { id: 'profile-second', name: 'Bruno', email: 'bruno@example.test', emailVerified: false }
-const liveUser = (user: typeof first) => ({ data: { user }, error: null, isPending: false, isRefetching: false })
+const liveUser = (user: typeof first, error: { status: number } | null = null) => ({
+  data: { user }, error, isPending: false, isRefetching: false, refetch,
+})
 const liveSession = shallowRef(liveUser(first))
-let currentUser = first
-type AccountResponse = { user: typeof first }
-const loadAccount = vi.fn<() => AccountResponse | Promise<AccountResponse>>(() => ({ user: currentUser }))
-registerEndpoint('/api/account', () => loadAccount())
-useSession.mockReturnValue(liveSession)
+mockNuxtImport('useBrowserSession', () => () => liveSession)
 
 enableAutoUnmount(afterEach)
 beforeEach(() => {
   updateUser.mockReset()
-  loadAccount.mockReset()
-  currentUser = first
+  refetch.mockReset()
   liveSession.value = liveUser(first)
 })
 
@@ -63,12 +62,13 @@ it('prefills the profile and associates localized errors for the Unicode name li
   }
 
   const name = '🪴'.repeat(100)
-  currentUser = { ...first, name }
   await input.setValue(` ${name} `)
   await form.trigger('submit')
   await vi.waitFor(() => expect(updateUser).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ name })))
   await vi.waitFor(() => expect(wrapper.text()).toContain('Your name was saved.'))
+  liveSession.value = liveUser({ ...first, name })
   await vi.waitFor(() => expect(wrapper.get('[data-slot="sidebar-footer"]').text()).toContain(name))
+  expect(refetch).not.toHaveBeenCalled()
 })
 
 it('keeps the draft after a rejected save and retries only the account read after a confirmed save', async () => {
@@ -89,25 +89,27 @@ it('keeps the draft after a rejected save and retries only the account read afte
   await vi.waitFor(() => expect(button.element.disabled).toBe(false))
   expect(wrapper.get('[role="alert"]').text()).toContain('We couldn\'t save your name')
   expect(input.element.value).toBe('  Ana Ruiz  ')
-  expect(loadAccount).toHaveBeenCalledTimes(1)
+  expect(refetch).not.toHaveBeenCalled()
 
-  currentUser = { ...first, name: 'Ana Ruiz' }
-  loadAccount.mockImplementationOnce(() => {
-    throw createError({ statusCode: 403 })
-  })
   await form.trigger('submit')
+  await vi.waitFor(() => expect(wrapper.text()).toContain('Your name was saved.'))
+  liveSession.value = liveUser(first, { status: 503 })
   await vi.waitFor(() => expect(wrapper.get('[role="alert"]').text()).toContain('We couldn\'t load your account'))
   expect(wrapper.get('form').element).toBe(form.element)
   expect(wrapper.text()).toContain('Your name was saved.')
   expect(button.element.disabled).toBe(true)
+  expect(refetch).not.toHaveBeenCalled()
 
+  refetch.mockImplementationOnce(async () => {
+    liveSession.value = liveUser({ ...first, name: 'Ana Ruiz' })
+  })
   await wrapper.get('[role="alert"] + div button').trigger('click')
   await vi.waitFor(() => expect(wrapper.get('[data-slot="sidebar-footer"]').text()).toContain('Ana Ruiz'))
   expect(wrapper.get('form').element).toBe(form.element)
   expect(input.element.value).toBe('Ana Ruiz')
   expect(button.element.disabled).toBe(false)
   expect(updateUser).toHaveBeenCalledTimes(2)
-  expect(loadAccount).toHaveBeenCalledTimes(3)
+  expect(refetch).toHaveBeenCalledOnce()
 })
 
 it('discards a late save when the session changes to another user', async () => {
@@ -119,14 +121,13 @@ it('discards a late save when the session changes to another user', async () => 
   await vi.waitFor(() => expect(updateUser).toHaveBeenCalledTimes(1))
   const { signal } = updateUser.mock.calls[0]![0].fetchOptions
 
-  currentUser = second
   liveSession.value = liveUser(second)
   await vi.waitFor(() => expect(wrapper.get<HTMLInputElement>('input[name="name"]').element.value).toBe(second.name))
   expect(signal.aborted).toBe(true)
   pending.resolve({ data: { status: true }, error: null })
   await flushPromises()
 
-  expect(loadAccount).toHaveBeenCalledTimes(2)
+  expect(refetch).not.toHaveBeenCalled()
   expect(wrapper.get('main').text()).toContain('Not verified')
   expect(wrapper.get('main').text()).toContain(second.email)
   expect(wrapper.get('[data-slot="sidebar-footer"]').text()).toContain(second.name)
@@ -154,29 +155,16 @@ it('honors the server retry interval without clearing the draft', async () => {
 })
 
 it.each([false, true])('switches identity after a profile refresh starts (read has failed: %s)', async (readFailed) => {
-  const read = Promise.withResolvers<AccountResponse | 'unavailable'>()
   updateUser.mockResolvedValueOnce({ data: { status: true }, error: null })
   const wrapper = await mountAccount()
-  const waitingForRead = vi.fn()
-  loadAccount.mockImplementationOnce(async () => {
-    waitingForRead()
-    const response = await read.promise
-    if (response === 'unavailable') throw createError({ statusCode: 403 })
-    return response
-  })
+  const button = wrapper.get<HTMLButtonElement>('button[type="submit"]')
   await wrapper.get('input[name="name"]').setValue('Updated first account')
   await wrapper.get('form').trigger('submit')
-  await vi.waitFor(() => expect(waitingForRead).toHaveBeenCalledOnce())
-  if (readFailed) {
-    read.resolve('unavailable')
-    await vi.waitFor(() => expect(wrapper.find('[role="alert"]').exists()).toBe(true))
-  }
-
-  currentUser = second
+  await vi.waitFor(() => expect(wrapper.text()).toContain('Your name was saved.'))
+  liveSession.value = readFailed ? liveUser(first, { status: 503 }) : { ...liveUser(first), isRefetching: true }
+  await vi.waitFor(() => expect(button.element.disabled).toBe(true))
   liveSession.value = liveUser(second)
   await vi.waitFor(() => expect(wrapper.find<HTMLInputElement>('input[name="name"]').element?.value).toBe(second.name))
-  if (!readFailed) read.resolve({ user: { ...first, name: 'Updated first account' } })
-  await flushPromises()
 
   expect(wrapper.get('[data-slot="sidebar-footer"]').text()).toContain(second.name)
   expect(wrapper.text()).not.toContain('Updated first account')

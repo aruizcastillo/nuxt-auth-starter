@@ -8,7 +8,6 @@ const props = defineProps<{
   canSave: boolean
   signal: AbortSignal
 }>()
-const emit = defineEmits<{ saved: [] }>()
 const { t } = useI18n()
 const id = useId()
 const form = useTemplateRef<HTMLFormElement>('form')
@@ -54,7 +53,6 @@ const submit = handleSubmit(async ({ name }) => {
 
   resetForm({ values: { name } })
   saved.value = true
-  emit('saved')
 }, async () => {
   await nextTick()
   form.value?.querySelector<HTMLInputElement>('input[aria-invalid="true"]')?.focus()

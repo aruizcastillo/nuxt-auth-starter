@@ -20,7 +20,7 @@ The [credential baseline](../authentication.md) and [authorization and input con
 
 ## Phase 5 — Client sessions and page access
 
-Keep the same-origin Better Auth client, `auth` and `guest` navigation rules, allowlisted return destinations and access to verification and recovery with an existing session. The [current account projection](../authentication.md#current-account-endpoint-contract) and [SSR navigation lookup](../authentication.md#session-aware-navigation) describe the starting implementation. Phase 6 revises how the UI reads identity while retaining the [HTTP checks](../testing.md#http-coverage) for session validity and isolation.
+Keep the same-origin Better Auth client, `auth` and `guest` navigation rules, allowlisted return destinations and access to verification and recovery with an existing session. See [session-aware navigation](../authentication.md#session-aware-navigation) and the [HTTP checks](../testing.md#http-coverage) for session validity and isolation.
 
 <a id="phase-6"></a>
 
@@ -52,8 +52,8 @@ Use the native Better Auth session throughout the account UI and finish the loca
 
 #### 6.1.2 Native session and navigation guards
 
-- [ ] Use Better Auth's native reactive browser session as the sole auth state for guards, account fields, menu and editor. Remove SSR session queries, the navigation boolean in `useNavigationSession`, `GET /api/account`, `useCurrentAccount` and their cache invalidations and synchronization watchers. Retain `requireSession(event)` for protected server resources. Avoid a Pinia session mirror, custom auth proxy or replacement profile endpoint.
-- [ ] Defer session-dependent navigation until the browser resolves identity. Show a pending state before mounting private content, offer retry on lookup failure and redirect a confirmed guest to sign-in with a safe return. Redirect signed-in visitors away from sign-in and registration. Keep verification and recovery links usable with an active session.
+- [x] Use Better Auth's native reactive browser session as the sole auth state for guards, account fields, menu and editor. Remove SSR session queries, the navigation boolean in `useNavigationSession`, `GET /api/account`, `useCurrentAccount` and their cache invalidations and synchronization watchers. Retain `requireSession(event)` for protected server resources. Avoid a Pinia session mirror, custom auth proxy or replacement profile endpoint.
+- [x] Defer session-dependent navigation until the browser resolves identity. Show a pending state before mounting private content, offer retry on lookup failure and redirect a confirmed guest to sign-in with a safe return. Redirect signed-in visitors away from sign-in and registration. Keep verification and recovery links usable with an active session.
 
 #### 6.1.3 Production build, browser and session isolation checks
 

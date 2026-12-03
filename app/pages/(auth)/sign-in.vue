@@ -4,7 +4,6 @@ import { safeRedirect } from '#shared/utils/safe-redirect'
 definePageMeta({ middleware: 'guest' })
 
 const route = useRoute()
-const nuxtApp = useNuxtApp()
 const linkReady = useAuthLinkReady()
 const verificationEmail = useVerificationEmail()
 const destination = computed(() => safeRedirect(route.query.redirect))
@@ -13,13 +12,6 @@ const verificationFailed = computed(() => {
   const error = linkReady.value ? route.query.error : undefined
   return error === 'INVALID_TOKEN' || error === 'TOKEN_EXPIRED' || error === 'USER_NOT_FOUND'
 })
-
-async function onSuccess() {
-  await nuxtApp.runWithContext(() => {
-    clearNavigationSession()
-    return navigateTo(destination.value, { replace: true })
-  })
-}
 
 async function onVerificationRequired(email: string) {
   verificationEmail.value = email
@@ -41,6 +33,7 @@ async function onVerificationRequired(email: string) {
       </UiCardHeader>
 
       <UiCardContent class="flex flex-col gap-4">
+        <AuthGuestGuard />
         <div
           v-if="verificationFailed"
           class="flex flex-col items-start gap-1"
@@ -58,10 +51,7 @@ async function onVerificationRequired(email: string) {
             {{ $t('auth.requestVerificationLink') }}
           </NuxtLink>
         </div>
-        <AuthSignInForm
-          @success="onSuccess"
-          @verification-required="onVerificationRequired"
-        />
+        <AuthSignInForm @verification-required="onVerificationRequired" />
         <NuxtLink
           :to="{ path: '/forgot-password', query: { redirect: destination } }"
           class="self-start text-sm underline underline-offset-4"

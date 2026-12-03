@@ -1,22 +1,21 @@
-import { mountSuspended, registerEndpoint } from '@nuxt/test-utils/runtime'
+import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
 import { enableAutoUnmount, flushPromises } from '@vue/test-utils'
-import { clearNuxtData, createError, useNuxtApp, useNuxtData } from '#imports'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { h, nextTick, shallowRef } from 'vue'
 import App from '~/app.vue'
 import UserMenu from '~/components/UserMenu.vue'
 import ApplicationLayout from '~/layouts/application.vue'
-import AccountPage from '~/pages/app/account.vue'
 
-const { signOut, updateUser, signInEmail, refetch } = vi.hoisted(() => ({
+const { signOut, updateUser, signInEmail, refetch, navigateDocument } = vi.hoisted(() => ({
   signOut: vi.fn(), updateUser: vi.fn(), signInEmail: vi.fn(), refetch: vi.fn(),
+  navigateDocument: vi.fn(),
 }))
 
 vi.mock('~/lib/auth-client', async (importOriginal) => {
   const { authClient } = await importOriginal<typeof import('~/lib/auth-client')>()
   return {
     authClient: {
-      useSession: (fetch?: Parameters<typeof authClient.useSession>[0]) => fetch ? authClient.useSession(fetch) : liveSession,
+      useSession: authClient.useSession,
       signOut,
       updateUser,
       signIn: { email: signInEmail },
@@ -32,21 +31,18 @@ const observe = (account: typeof user | null, error: { status: number } | null =
   data: account ? { user: account } : null, error, isPending: false, isRefetching: false, refetch,
 })
 const liveSession = shallowRef(observe(user))
-const loadAccount = vi.fn(() => {
-  if (!signedIn) throw createError({ statusCode: 401 })
-  return { user: currentUser }
+mockNuxtImport('useBrowserSession', () => () => liveSession)
+mockNuxtImport('navigateTo', original => (...args: Parameters<typeof import('#app')['navigateTo']>) => {
+  if (args[1]?.external) return navigateDocument(...args)
+  return original(...args)
 })
-
-registerEndpoint('/api/account', () => loadAccount())
-registerEndpoint('/api/auth/get-session', () => signedIn ? { user: currentUser, session: { id: 'menu-test-session', userId: currentUser.id } } : null)
 
 enableAutoUnmount(afterEach)
 beforeEach(() => {
-  useNuxtApp().runWithContext(() => clearNuxtData(['current-account', 'auth-navigation-session']))
   signOut.mockReset()
   updateUser.mockReset()
   signInEmail.mockReset()
-  loadAccount.mockReset()
+  navigateDocument.mockReset()
   currentUser = user
   signedIn = true
   liveSession.value = observe(user)
@@ -89,15 +85,14 @@ it('renders one initial and localized actions without a sidebar provider', async
   }
 })
 
-it('shares the layout request with the account page and recovers both views on retry', async () => {
-  loadAccount.mockImplementationOnce(() => {
-    throw createError({ statusCode: 403 })
-  })
-  const wrapper = await mountSuspended(ApplicationLayout, {
-    slots: { default: () => h(AccountPage) },
-  })
+it('gates private content while the first session read is pending and retries a failed read', async () => {
+  liveSession.value = { ...observe(null), isPending: true }
+  const wrapper = await mountSuspended(App, { route: '/app/account' })
 
-  expect(loadAccount).toHaveBeenCalledTimes(1)
+  expect(wrapper.get('[role="status"]').text()).toBe('Loading your account…')
+  expect(wrapper.find('form').exists()).toBe(false)
+  liveSession.value = observe(null, { status: 503 })
+  await nextTick()
   expect(wrapper.get('[role="alert"]').text()).toContain('We couldn\'t load your account')
   expect(wrapper.find('[data-slot="sidebar-footer"]').exists()).toBe(false)
 
@@ -108,15 +103,25 @@ it('shares the layout request with the account page and recovers both views on r
     expect(wrapper.get('[data-slot="sidebar-footer"]').text()).toContain(user.email)
     expect(wrapper.get('main').text()).toContain(user.email)
   })
-  expect(loadAccount).toHaveBeenCalledTimes(2)
+  expect(refetch).toHaveBeenCalledOnce()
+})
+
+it.each(['/sign-in', '/register'])('redirects an active session resolved after entry to %s', async (path) => {
+  liveSession.value = { ...observe(null), isPending: true }
+  const wrapper = await mountSuspended(App, { route: `${path}?redirect=//example.test` })
+  const router = wrapper.vm.$router
+  expect(router.currentRoute.value.path).toBe(path)
+
+  liveSession.value = observe(null, { status: 503 })
+  await vi.waitFor(() => expect(wrapper.get('[role="alert"]').text()).toContain('check your session'))
+  await wrapper.get('[role="alert"] + button').trigger('click')
+  await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/app'))
+  expect(refetch).toHaveBeenCalledOnce()
 })
 
 it('renders the menu for other layout content and signs out only once per attempt', async () => {
   const pending = Promise.withResolvers<{ error: { status: number } }>()
-  signOut.mockReturnValueOnce(pending.promise).mockImplementationOnce(async () => {
-    signedIn = false
-    return { data: { success: true }, error: null }
-  })
+  signOut.mockReturnValueOnce(pending.promise).mockResolvedValueOnce({ data: { success: true }, error: null })
   const wrapper = await mountSuspended(ApplicationLayout, {
     attachTo: document.body,
     slots: { default: () => h('p', 'Protected content') },
@@ -134,18 +139,19 @@ it('renders the menu for other layout content and signs out only once per attemp
   busy.click()
   expect(signOut).toHaveBeenCalledTimes(1)
 
-  pending.resolve({ error: { status: 500 } })
+  pending.resolve({ error: { status: 403 } })
   await vi.waitFor(() => expect(wrapper.get('[role="alert"]').text()).toContain('We couldn\'t confirm sign-out'))
   expect(wrapper.get('[data-slot="sidebar-footer"]').text()).toContain(user.email)
-  expect(refetch).toHaveBeenCalledOnce()
+  expect(refetch).not.toHaveBeenCalled()
   menuItem('Sign out').click()
 
   await vi.waitFor(() => {
-    expect(wrapper.vm.$router.currentRoute.value.path).toBe('/sign-in')
+    expect(navigateDocument).toHaveBeenCalledExactlyOnceWith('/sign-in', { external: true, replace: true })
     expect(wrapper.find('[data-slot="sidebar-footer"]').exists()).toBe(false)
   })
   expect(signOut).toHaveBeenCalledTimes(2)
-  expect(refetch).toHaveBeenCalledOnce()
+  expect(liveSession.value.data?.user).toBe(user)
+  expect(refetch).not.toHaveBeenCalled()
 })
 
 it('keeps the view and offers retry when neither the sign-out nor the session lookup confirms it', async () => {
@@ -171,6 +177,11 @@ it('keeps the view and offers retry when neither the sign-out nor the session lo
   expect(wrapper.get('[data-slot="sidebar-footer"]').text()).toContain(user.email)
   expect(wrapper.vm.$router.currentRoute.value.path).toBe('/app/account')
   expect(menuItem('Sign out').getAttribute('aria-disabled')).toBeNull()
+  signedIn = false
+  await wrapper.get('[role="alert"] + div button').trigger('click')
+  await vi.waitFor(() => expect(wrapper.vm.$router.currentRoute.value.path).toBe('/sign-in'))
+  expect(refetch).toHaveBeenCalledTimes(2)
+  expect(signOut).toHaveBeenCalledOnce()
 })
 
 it('clears the account before leaving after a lost response and admits a new sign-in', async () => {
@@ -178,12 +189,7 @@ it('clears the account before leaving after a lost response and admits a new sig
   const save = Promise.withResolvers<{ data: { status: true }, error: null }>()
   signOut.mockReturnValueOnce(logout.promise)
   updateUser.mockReturnValueOnce(save.promise)
-  signInEmail.mockImplementationOnce(() => {
-    currentUser = otherUser
-    signedIn = true
-    liveSession.value = observe(otherUser)
-    return { data: { redirect: false }, error: null }
-  })
+  signInEmail.mockResolvedValueOnce({ data: { redirect: false }, error: null })
 
   const wrapper = await mountSuspended(App, { attachTo: document.body, route: '/app/account?tab=profile' })
   await vi.waitFor(() => {
@@ -191,13 +197,9 @@ it('clears the account before leaving after a lost response and admits a new sig
     expect(wrapper.find('input[name="name"]').exists(), wrapper.text().slice(0, 250)).toBe(true)
   })
   const router = wrapper.vm.$router
-  const cleared = vi.fn()
+  const enteredPrivate = vi.fn()
   const removeGuard = router.beforeEach((to) => {
-    if (to.fullPath === '/sign-in') {
-      wrapper.vm.$nuxt.runWithContext(() => {
-        cleared(useNuxtData('current-account').data.value, useNuxtData('auth-navigation-session').data.value)
-      })
-    }
+    if (to.path === '/app/account' && signedIn) enteredPrivate(to.fullPath)
   })
 
   try {
@@ -216,7 +218,6 @@ it('clears the account before leaving after a lost response and admits a new sig
 
     logout.reject(new TypeError('Connection lost after request'))
     await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/sign-in'))
-    expect(cleared).toHaveBeenCalledExactlyOnceWith(undefined, null)
     expect(signal.aborted).toBe(true)
     save.resolve({ data: { status: true }, error: null })
     await flushPromises()
@@ -224,17 +225,24 @@ it('clears the account before leaving after a lost response and admits a new sig
     expect(wrapper.text()).not.toContain(user.email)
     expect(wrapper.text()).not.toContain('Your name was saved.')
 
-    await router.push('/app/account?tab=profile')
+    const destination = '/app/account?tab=profile#display-name'
+    await router.push(destination)
     expect(router.currentRoute.value.path).toBe('/sign-in')
-    expect(router.currentRoute.value.query.redirect).toBe('/app/account?tab=profile')
+    expect(router.currentRoute.value.query.redirect).toBe(destination)
     await wrapper.get('input[name="email"]').setValue(otherUser.email)
     await wrapper.get('input[name="password"]').setValue('sample password')
     await wrapper.get('form').trigger('submit')
+    await vi.waitFor(() => expect(signInEmail).toHaveBeenCalledOnce())
+    expect(router.currentRoute.value.path).toBe('/sign-in')
+    signedIn = true
+    currentUser = otherUser
+    liveSession.value = observe(otherUser)
     await vi.waitFor(() => {
-      expect(router.currentRoute.value.fullPath).toBe('/app/account?tab=profile')
+      expect(router.currentRoute.value.fullPath).toBe(destination)
       expect(wrapper.get('[data-slot="sidebar-footer"]').text()).toContain(otherUser.email)
     })
     expect(wrapper.text()).not.toContain(user.email)
+    expect(enteredPrivate).toHaveBeenCalledExactlyOnceWith(destination)
   }
   finally {
     removeGuard()

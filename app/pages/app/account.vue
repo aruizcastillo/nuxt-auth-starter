@@ -1,26 +1,22 @@
 <script setup lang="ts">
+import { sessionStatus } from '~/lib/session-access'
+
 definePageMeta({
   layout: 'application',
   middleware: 'auth',
 })
 
-const { data, error, status, refresh } = useCurrentAccount(false)
-const user = computed(() => data.value && 'user' in data.value ? data.value.user : undefined)
-const editor = shallowRef<{ userId: string, key: symbol, controller: AbortController }>()
+const session = useBrowserSession()
+const user = computed(() => session?.value.data?.user)
+const canSave = computed(() => sessionStatus(session?.value) === 'authenticated')
+const editor = shallowRef(new AbortController())
 
-watch([() => user.value?.id, status, () => error.value?.status], ([userId, requestStatus, errorStatus]) => {
-  // Nuxt clears the data on a failed read. Keep the editor through recoverable errors.
-  if (requestStatus === 'idle' || errorStatus === 401) {
-    editor.value?.controller.abort()
-    editor.value = undefined
-  }
-  else if (userId && editor.value?.userId !== userId) {
-    editor.value?.controller.abort()
-    editor.value = { userId, key: Symbol(), controller: new AbortController() }
-  }
-}, { immediate: true, flush: 'sync' })
+watch(() => user.value?.id, () => {
+  editor.value.abort()
+  editor.value = new AbortController()
+}, { flush: 'sync' })
 
-onScopeDispose(() => editor.value?.controller.abort())
+onScopeDispose(() => editor.value.abort())
 </script>
 
 <template>
@@ -48,31 +44,11 @@ onScopeDispose(() => editor.value?.controller.abort())
       </div>
     </dl>
     <AccountProfileForm
-      v-if="editor"
-      :key="editor.key"
-      :name="user?.name"
-      :can-save="status === 'success'"
-      :signal="editor.controller.signal"
-      @saved="refresh()"
+      v-if="user"
+      :key="user.id"
+      :name="user.name"
+      :can-save="canSave"
+      :signal="editor.signal"
     />
-    <template v-if="status === 'error' && error?.status !== 401">
-      <p role="alert">
-        {{ $t('account.loadError') }}
-      </p>
-      <div>
-        <UiButton
-          type="button"
-          @click="refresh()"
-        >
-          {{ $t('common.retry') }}
-        </UiButton>
-      </div>
-    </template>
-    <p
-      v-else-if="!user && status !== 'error'"
-      role="status"
-    >
-      {{ $t('account.loading') }}
-    </p>
   </UiPageContainer>
 </template>

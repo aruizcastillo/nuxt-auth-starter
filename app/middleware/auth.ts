@@ -1,13 +1,7 @@
-import { safeRedirect } from '#shared/utils/safe-redirect'
+import { sessionStatus, signInLocation } from '~/lib/session-access'
 
-export default defineNuxtRouteMiddleware(async (to) => {
-  if (import.meta.server) return
-
-  const nuxtApp = useNuxtApp()
-  if (await useNavigationSession()) return
-
-  return nuxtApp.runWithContext(() => navigateTo({
-    path: '/sign-in',
-    query: { redirect: safeRedirect(to.fullPath) },
-  }))
+export default defineNuxtRouteMiddleware((to) => {
+  if (sessionStatus(useBrowserSession()?.value) === 'guest') {
+    return navigateTo(signInLocation(to.fullPath), { replace: true })
+  }
 })

@@ -64,6 +64,7 @@
       "invalidCredentials": "The email address or password is incorrect.",
       "rateLimited": "Too many attempts. Wait a moment and try again.",
       "signInFailed": "We couldn’t sign you in. Try again.",
+      "sessionLookup": "We couldn’t check your session. Try again.",
       "registrationFailed": "We couldn’t complete registration. Try again.",
       "verificationLink": "This verification link is invalid or has expired.",
       "emailRequestFailed": "We couldn’t process your request. Try again.",

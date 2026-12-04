@@ -26,7 +26,7 @@ Check `package.json`.
 
 For RC/beta/canary packages, stable documentation is potentially incompatible until verified.
 
-Drizzle `1.0.0-rc.4` is especially important.
+Drizzle `1.0.0-rc.6` is especially important.
 
 Do not use Drizzle 0.x Relations, query APIs, Kit configuration, migration behavior, or examples unless current 1.0 RC docs confirm them.
 

@@ -5,8 +5,8 @@
 Current project versions:
 
 ```text
-drizzle-orm 1.0.0-rc.4
-drizzle-kit 1.0.0-rc.4
+drizzle-orm 1.0.0-rc.6
+drizzle-kit 1.0.0-rc.6
 ```
 
 Always re-check `package.json`.

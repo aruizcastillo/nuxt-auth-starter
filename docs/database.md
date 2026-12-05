@@ -43,7 +43,7 @@ pnpm auth:generate --yes
 pnpm exec eslint server/database/schema/auth.ts --fix
 ```
 
-Close that shell before selecting a real migration/test target. The committed migration is `server/database/migrations/20260910134024_bumpy_baron_strucker/`, containing `migration.sql` and RC `snapshot.json` (version 8). `drizzle.__drizzle_migrations` is Kit-owned bookkeeping.
+Close that shell before selecting a real migration/test target. The committed migration is `server/database/migrations/20260910134024_bumpy_baron_strucker/`, containing `migration.sql` and Kit's `snapshot.json` (version 10). `drizzle.__drizzle_migrations` is Kit-owned bookkeeping.
 
 ## Migration procedure
 

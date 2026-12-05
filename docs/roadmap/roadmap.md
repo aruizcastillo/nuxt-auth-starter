@@ -91,14 +91,13 @@ See the [hybrid rendering checks](../testing.md#hybrid-rendering-checks) for the
 
 <a id="phase-6-5"></a>
 
-### 5. Adopt node-postgres and verify auth transactions.
+### 5. Adopt Drizzle Postgres and verify auth transactions.
 
-- [ ] After form acceptance and repeated registration, replace Neon HTTP with `pg` and `drizzle-orm/node-postgres` behind the existing server database entry point on Nuxt 4 / Nitro 2. Keep Neon as the reference provider and preserve typed relations, schema, migrations and the [environment contract](../../README.md#environment-configuration). Verify TLS with the existing pooled runtime and direct migration URLs.
-- [ ] Verify compatible versions of `pg`, its types, Drizzle ORM/Kit and the Better Auth Relations v2 adapter. Verify the pool can serve the next request after a failed `BEGIN` or lost transaction connection.
-- [ ] Lazily share one bounded pool per Nitro instance. Set connection and idle timeouts, handle idle-client errors safely and drain the pool on shutdown. Keep Better Auth's email callback bound to its request. Prerendering and auth schema generation must work offline.
-- [ ] Enable adapter transactions and test the native reset endpoint on the guarded disposable database. Force the password write to fail and verify that the old password, prior sessions and reset link still work. Retry with that link and verify that success consumes it, changes the password and revokes prior sessions.
+- [ ] After form acceptance and repeated registration, replace Neon HTTP with the TCP driver bundled at `drizzle-orm/postgres` behind the existing server database entry point. Keep Neon, typed relations, schema, migrations and the [environment contract](../../README.md#environment-configuration). Verify the server certificate and hostname for both the pooled runtime and direct migration connections (`verify-full`).
+- [ ] Lazily reuse Drizzle's bounded pool (`db.$client`) per Nitro instance. Set connection and acquisition timeouts and a positive `idleTimeoutMillis`. Use the driver's recovery and shutdown APIs. Verify the next request succeeds after a failed `BEGIN` or lost connection. Keep the email callback request-scoped and prerendering and auth schema generation offline.
+- [ ] Enable transactions in Better Auth's existing PostgreSQL Relations v2 adapter and test the native reset endpoint on the guarded disposable database. Force the password write to fail and verify that the old password, prior sessions and reset link still work. Retry with that link and verify that success consumes it, changes the password and revokes prior sessions.
 - [ ] Cover registration with the HTTP fixtures, including dispatch of email after commit and suppression on rollback. Verify CLI and test teardown releases any opened connections, Kit can migrate through the direct URL, and schema generation produces no drift. Run lint, typecheck, the full suite and a separate production build.
-- [ ] On acceptance, supersede ADR 002 and align the repository instructions, setup guide and affected topic documents with the verified driver and transaction guarantees. [Phase 11](#phase-11) owns Vercel pool integration and deployed acceptance.
+- [ ] On acceptance, supersede ADR 002 and align the repository instructions, setup guide and affected topic documents with the verified driver and transaction guarantees. [Phase 11](#phase-11) owns attaching the native pool with Vercel's `attachDatabasePool` and verifying its deployed lifecycle.
 
 ### Cross-flow acceptance
 

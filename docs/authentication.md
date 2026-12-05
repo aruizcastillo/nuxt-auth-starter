@@ -8,7 +8,7 @@ Better Auth, its Drizzle adapter and the schema CLI resolve to **1.7.27**. The a
 
 ## Credential and verification policy
 
-Email/password is enabled explicitly, with 8–128 character password bounds, `requireEmailVerification: true` and `revokeSessionsOnPasswordReset: true`. Missing email credentials never change these options. Better Auth owns hashing, normalization, tokens, expiry and endpoint validation. Password whitespace is preserved and the installed scrypt implementation applies Unicode NFKC normalization.
+Email/password is enabled explicitly, with password length limits, `requireEmailVerification: true` and `revokeSessionsOnPasswordReset: true`. Missing email credentials never change these options. Better Auth owns credential hashing, email normalization, tokens, expiry and native endpoint validation. Password whitespace is preserved and the installed scrypt implementation applies Unicode NFKC normalization.
 
 Registration sends verification through `sendOnSignUp: true`, creates no session and returns `token: null`. Duplicate registration uses Better Auth's generic synthetic-user response rather than the former HTTP 422. Do not treat its user ID as proof that a new database account exists. Wrong passwords and nonexistent users return the same native HTTP 401. A correct password for an unverified account returns HTTP 403 `EMAIL_NOT_VERIFIED`.
 

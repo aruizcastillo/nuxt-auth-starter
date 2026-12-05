@@ -59,6 +59,7 @@
     "passwordResetSwitchAccount": "Hay una sesión activa. Ve a tu cuenta y cierra la sesión para iniciar sesión con tu nueva contraseña.",
     "errors": {
       "nameRequired": "Introduce tu nombre.",
+      "nameTooLong": "Usa como máximo {max} caracteres.",
       "invalidEmail": "Introduce un correo electrónico válido.",
       "passwordRequired": "Introduce tu contraseña.",
       "passwordTooShort": "Usa al menos {min} caracteres.",
@@ -67,9 +68,9 @@
       "rateLimited": "Demasiados intentos. Espera un momento y vuelve a intentarlo.",
       "signInFailed": "No se pudo iniciar sesión. Vuelve a intentarlo.",
       "sessionLookup": "No se pudo comprobar tu sesión. Vuelve a intentarlo.",
-      "registrationFailed": "No se pudo completar el registro. Vuelve a intentarlo.",
+      "registrationFailed": "No se pudo confirmar el registro. Revisa tu correo antes de volver a intentarlo.",
       "verificationLink": "Este enlace de verificación no es válido o ha caducado.",
-      "emailRequestFailed": "No se pudo procesar la solicitud. Vuelve a intentarlo.",
+      "emailRequestFailed": "No se pudo confirmar la solicitud. Revisa tu correo antes de volver a intentarlo.",
       "passwordMismatch": "Las contraseñas deben coincidir.",
       "resetLink": "Este enlace no es válido, ha caducado o ya se ha usado. Solicita uno nuevo para continuar.",
       "resetFailed": "No se pudo confirmar el cambio de contraseña. Vuelve a intentarlo o solicita otro enlace."
@@ -81,7 +82,6 @@
     "verification": "Verificación del correo",
     "verified": "Verificado",
     "unverified": "Sin verificar",
-    "nameTooLong": "Usa como máximo {max} caracteres.",
     "save": "Guardar nombre",
     "saving": "Guardando tu nombre…",
     "saved": "Se guardó tu nombre.",

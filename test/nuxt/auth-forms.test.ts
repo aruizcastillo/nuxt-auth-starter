@@ -81,7 +81,9 @@ describe('credential forms', () => {
     await password.setValue(' x ')
     await form.trigger('submit')
     await form.trigger('submit')
-    await vi.waitFor(() => expect(signIn).toHaveBeenCalledExactlyOnceWith({ email: 'person@example.test', password: ' x ' }))
+    await vi.waitFor(() => expect(signIn).toHaveBeenCalledExactlyOnceWith({
+      email: 'person@example.test', password: ' x ', fetchOptions: expect.objectContaining({ retry: 0 }),
+    }))
     expect(button.element.disabled).toBe(true)
     expect(wrapper.get('[role="status"]:not([aria-hidden])').text()).toBe('Signing in…')
 
@@ -89,6 +91,7 @@ describe('credential forms', () => {
     await vi.waitFor(() => expect(button.element.disabled).toBe(false))
     expect(wrapper.get('[role="alert"]').text()).toBe('The email address or password is incorrect.')
     expect(email.element.value).toBe('person@example.test')
+    expect(password.element.value).toBe(' x ')
 
     await form.trigger('submit')
     await vi.waitFor(() => expect(button.text()).toBe('Confirming your session…'))
@@ -125,19 +128,24 @@ describe('credential forms', () => {
     expect(wrapper.get<HTMLButtonElement>('button[type="submit"]').element.disabled).toBe(false)
   })
 
-  it.each([7, 8, 128, 129])('checks the %i-character registration password boundary', async (length) => {
+  it.each([
+    [' 12345 ', 'Use at least 8 characters.'],
+    [' 123456 ', null],
+    ['🪴'.repeat(4), null],
+    [' x '.padEnd(128, 'x'), null],
+    ['🪴'.repeat(64) + 'x', 'Use no more than 128 characters.'],
+  ])('checks the registration password boundary for %j', async (password, message) => {
     signUp.mockResolvedValueOnce({ data: { token: null }, error: null })
     const callbackURL = '/sign-in?redirect=/app/account'
     const wrapper = await mountSuspended(RegisterForm, { props: { callbackURL } })
-    const password = ` ${'x'.repeat(length - 2)} `
+    const name = '🪴'.repeat(100)
 
-    await wrapper.get('input[name="name"]').setValue('A Name')
+    await wrapper.get('input[name="name"]').setValue(`  ${name}  `)
     await wrapper.get('input[name="email"]').setValue('person@example.test')
     await wrapper.get('input[name="password"]').setValue(password)
     await wrapper.get('form').trigger('submit')
 
-    if (length === 7 || length === 129) {
-      const message = length === 7 ? 'Use at least 8 characters.' : 'Use no more than 128 characters.'
+    if (message) {
       await vi.waitFor(() => expect(wrapper.get('[role="alert"]').text()).toBe(message))
       expect(signUp).not.toHaveBeenCalled()
       expect(wrapper.emitted('success')).toBeUndefined()
@@ -145,8 +153,60 @@ describe('credential forms', () => {
     }
 
     await vi.waitFor(() => expect(wrapper.emitted('success')).toEqual([['person@example.test']]))
-    expect(signUp).toHaveBeenCalledExactlyOnceWith({ name: 'A Name', email: 'person@example.test', password, callbackURL })
+    expect(signUp).toHaveBeenCalledExactlyOnceWith({
+      name, email: 'person@example.test', password, callbackURL, fetchOptions: expect.objectContaining({ retry: 0 }),
+    })
     expect(wrapper.get<HTMLInputElement>('input[name="password"]').element.value).toBe('')
+  })
+
+  it.each(['sign-in', 'registration'])('retains the %s draft through a 429 and a lost response', async (kind) => {
+    const registering = kind === 'registration'
+    const send = registering ? signUp : signIn
+    const pending = Promise.withResolvers<null>()
+    send.mockImplementationOnce(async ({ fetchOptions }) => {
+      await pending.promise
+      fetchOptions.onError({ response: new Response(null, { status: 429, headers: { 'X-Retry-After': '1' } }) })
+      return { data: null, error: { status: 429 } }
+    }).mockRejectedValueOnce(new TypeError('Network unavailable'))
+    const wrapper = registering
+      ? await mountSuspended(RegisterForm, { props: { callbackURL: '/sign-in' } })
+      : await mountSuspended(SignInForm)
+    const name = wrapper.find<HTMLInputElement>('input[name="name"]')
+    const email = wrapper.get<HTMLInputElement>('input[name="email"]')
+    const password = wrapper.get<HTMLInputElement>('input[name="password"]')
+    const form = wrapper.get('form')
+    const button = wrapper.get<HTMLButtonElement>('button[type="submit"]')
+    await email.setValue('person@example.test')
+    await password.setValue('  valid password  ')
+    if (registering) {
+      await name.setValue('🪴'.repeat(101))
+      await form.trigger('submit')
+      await vi.waitFor(() => expect(wrapper.get('[role="alert"]').text()).toBe('Use at most 100 characters.'))
+      expect(send).not.toHaveBeenCalled()
+      await name.setValue('  A Name  ')
+    }
+
+    await form.trigger('submit')
+    await form.trigger('submit')
+    await vi.waitFor(() => expect(send).toHaveBeenCalledOnce())
+    expect(button.element.disabled).toBe(true)
+    pending.resolve(null)
+
+    await vi.waitFor(() => expect(wrapper.get('[role="alert"]').text()).toContain('Too many attempts'))
+    expect(button.element.disabled).toBe(true)
+    await form.trigger('submit')
+    expect(send).toHaveBeenCalledOnce()
+    await vi.waitFor(() => expect(button.element.disabled).toBe(false), { timeout: 2000 })
+
+    await form.trigger('submit')
+    await vi.waitFor(() => expect(wrapper.get('[role="alert"]').text()).toBe(registering
+      ? 'We couldn’t confirm registration. Check your email before trying again.'
+      : 'We couldn’t sign you in. Try again.'))
+    expect(send).toHaveBeenCalledTimes(2)
+    expect(button.element.disabled).toBe(false)
+    expect(email.element.value).toBe('person@example.test')
+    expect(password.element.value).toBe('  valid password  ')
+    if (registering) expect(name.element.value).toBe('  A Name  ')
   })
 
   it('keeps field values and retranslates validation errors when the locale changes', async () => {
@@ -256,6 +316,31 @@ describe('verification and recovery forms', () => {
       email: 'second@example.test',
       redirectTo: '/reset-password?redirect=/',
     }))
+  })
+
+  it('distinguishes an unconfirmed email request from a later acknowledgement in Spanish', async () => {
+    requestPasswordReset.mockRejectedValueOnce(new TypeError('Network unavailable'))
+      .mockResolvedValueOnce({ data: { status: true }, error: null })
+    const wrapper = await mountSuspended(ForgotPasswordPage, { route: '/forgot-password' })
+    const email = wrapper.get<HTMLInputElement>('input[name="email"]')
+    const form = wrapper.get('form')
+    const i18n = wrapper.vm.$i18n
+
+    try {
+      await i18n.setLocale('es')
+      await email.setValue('person@example.test')
+      await form.trigger('submit')
+      await vi.waitFor(() => expect(wrapper.get('[role="alert"]').text()).toContain('No se pudo confirmar la solicitud'))
+      expect(wrapper.find('h2').exists()).toBe(false)
+      expect(email.element.value).toBe('person@example.test')
+
+      await form.trigger('submit')
+      await vi.waitFor(() => expect(wrapper.get('h2').text()).toBe('Solicitud recibida'))
+      expect(requestPasswordReset).toHaveBeenCalledTimes(2)
+    }
+    finally {
+      await i18n.setLocale('en')
+    }
   })
 
   it.each(['', '?token=', '?token=a%20b', '?token=a&token=b', '?token=a&error=INVALID_TOKEN'])('offers a fresh link for an invalid query %s', async (query) => {

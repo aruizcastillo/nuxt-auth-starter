@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Field as VeeField, useForm } from 'vee-validate'
 import { z } from 'zod'
-import { maxPasswordLength } from '#shared/validation/auth'
+import { maxPasswordLength, signInPasswordSchema } from '#shared/validation/auth'
 import { authClient } from '~/lib/auth-client'
 import { sessionStatus } from '~/lib/session-access'
 
@@ -12,14 +12,13 @@ const form = useTemplateRef<HTMLFormElement>('form')
 const formError = ref<string>()
 const session = useClientSession()
 const awaitingSession = ref(false)
+const { isCoolingDown, respectRetryAfter } = useAuthRetryAfter()
 
 const { handleSubmit, isSubmitting, resetForm } = useForm({
   initialValues: { email: '', password: '' },
   validationSchema: z.object({
     email: z.email({ error: 'auth.errors.invalidEmail' }),
-    password: z.string()
-      .min(1, 'auth.errors.passwordRequired')
-      .max(maxPasswordLength, 'auth.errors.passwordTooLong'),
+    password: signInPasswordSchema,
   }),
 })
 
@@ -38,7 +37,13 @@ watch(() => sessionStatus(session?.value), (status) => {
 
 const submitCredentials = handleSubmit(async (credentials) => {
   try {
-    const { data, error } = await authClient.signIn.email(credentials)
+    const { data, error } = await authClient.signIn.email({
+      ...credentials,
+      fetchOptions: {
+        retry: 0,
+        onError: ({ response }) => respectRetryAfter(response),
+      },
+    })
     if (error || !data) {
       switch (error?.code) {
         case 'INVALID_EMAIL_OR_PASSWORD':
@@ -67,7 +72,7 @@ const submitCredentials = handleSubmit(async (credentials) => {
 })
 
 function onSubmit(event: SubmitEvent) {
-  if (isBusy.value) return
+  if (isBusy.value || isCoolingDown.value) return
   formError.value = undefined
   return submitCredentials(event)
 }
@@ -143,7 +148,7 @@ function onSubmit(event: SubmitEvent) {
 
       <UiButton
         type="submit"
-        :disabled="isBusy"
+        :disabled="isBusy || isCoolingDown"
       >
         <UiSpinner
           v-if="isBusy"

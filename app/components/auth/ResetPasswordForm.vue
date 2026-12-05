@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Field as VeeField, useForm } from 'vee-validate'
 import { z } from 'zod'
-import { maxPasswordLength, minPasswordLength } from '#shared/validation/auth'
+import { maxPasswordLength, minPasswordLength, newPasswordSchema } from '#shared/validation/auth'
 import { authClient } from '~/lib/auth-client'
 
 const props = defineProps<{ token: string }>()
@@ -15,9 +15,7 @@ const { isCoolingDown, respectRetryAfter } = useAuthRetryAfter()
 const { handleSubmit, isSubmitting, resetForm } = useForm({
   initialValues: { newPassword: '', confirmPassword: '' },
   validationSchema: z.object({
-    newPassword: z.string()
-      .min(minPasswordLength, 'auth.errors.passwordTooShort')
-      .max(maxPasswordLength, 'auth.errors.passwordTooLong'),
+    newPassword: newPasswordSchema,
     confirmPassword: z.string(),
   }).refine(({ newPassword, confirmPassword }) => newPassword === confirmPassword, {
     error: 'auth.errors.passwordMismatch',

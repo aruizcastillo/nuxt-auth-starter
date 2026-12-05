@@ -2,7 +2,7 @@ import { betterAuth } from 'better-auth'
 import { APIError, createAuthMiddleware } from 'better-auth/api'
 import { drizzleAdapter } from '@better-auth/drizzle-adapter/relations-v2'
 import { maxPasswordLength, minPasswordLength } from '../../shared/validation/auth'
-import { profileSchema } from '../../shared/validation/profile'
+import { displayNameSchema, profileSchema } from '../../shared/validation/profile'
 import type { Database } from '../database'
 import { authTables } from '../database/schema'
 import type { parseAuthConfig } from './config'
@@ -22,6 +22,17 @@ export function createAuth(settings: ReturnType<typeof parseAuthConfig>, databas
     basePath: '/api/auth',
     hooks: {
       before: createAuthMiddleware(async (ctx) => {
+        if (ctx.path === '/sign-up/email') {
+          const name = displayNameSchema.safeParse(ctx.body?.name)
+          if (!name.success) {
+            throw new APIError('BAD_REQUEST', {
+              code: 'INVALID_REGISTRATION_NAME',
+              message: 'Invalid registration name',
+            })
+          }
+          return { context: { body: { ...ctx.body, name: name.data } } }
+        }
+
         if (ctx.path !== '/update-user') return
 
         const profile = profileSchema.safeParse(ctx.body)

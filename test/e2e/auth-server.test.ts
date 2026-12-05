@@ -232,6 +232,15 @@ describe('mounted Better Auth server', () => {
     noSessionCookie(response)
   })
 
+  it.each([' \t ', '🪴'.repeat(101)])('rejects a registration name outside the profile bounds', async (name) => {
+    const credentials = { ...fixtures.credentials(), name }
+    const response = await post('sign-up/email', credentials)
+    expect(response.status).toBe(400)
+    expect(await response.json()).toMatchObject({ code: 'INVALID_REGISTRATION_NAME' })
+    noSessionCookie(response)
+    expect(await target.db.select().from(user).where(eq(user.email, credentials.email))).toHaveLength(0)
+  })
+
   it.each([7, 8, 128, 129])('enforces the %i-character password boundary', async (length) => {
     const credentials = { ...fixtures.credentials(), password: 'x'.repeat(length) }
     if (length === 7 || length === 129) {
@@ -246,9 +255,9 @@ describe('mounted Better Auth server', () => {
     }
   })
 
-  it('normalizes email, preserves password whitespace and returns a generic duplicate response', async () => {
-    const credentials = { ...fixtures.credentials(), password: '  Keep Spaces  ' }
-    const signin = await verifiedSignUp({ ...credentials, email: credentials.email.toUpperCase() })
+  it('normalizes name and email, preserves password whitespace and returns a generic duplicate response', async () => {
+    const credentials = { ...fixtures.credentials(), name: 'Á'.repeat(99) + '🪴', password: '  Keep Spaces  ' }
+    const signin = await verifiedSignUp({ ...credentials, name: `  ${credentials.name}  `, email: credentials.email.toUpperCase() })
     const active = sessionResponse.parse(await getSession(sessionCookie(signin)))
     expect(active.user.email).toBe(credentials.email)
     const duplicate = await post('sign-up/email', { ...credentials, name: 'Replacement', password: 'replacement-password' })
@@ -387,7 +396,7 @@ describe('mounted verification and recovery', () => {
       expect(destination.searchParams.get('redirect')).toBe(returnTo)
       const token = destination.searchParams.get('token')
       if (!token) throw new Error('Missing token in the native reset callback')
-      const body = { token, newPassword: 'changed-password-123' }
+      const body = { token, newPassword: '  changed-password-123  ' }
       const landing = await fetch(`${destination.pathname}${destination.search}`, { headers: { cookie: otherCookie } })
       expect(landing.status).toBe(200)
       expect(landing.headers.get('cache-control')).toBe('private, no-store')
@@ -395,6 +404,17 @@ describe('mounted verification and recovery', () => {
       const landingHTML = await landing.text()
       expect(landingHTML).not.toContain('autocomplete="new-password"')
       expect(landingHTML.includes(token), 'Reset token must stay out of the SSR HTML').toBe(false)
+
+      for (const [newPassword, code] of [
+        ['1234567', 'PASSWORD_TOO_SHORT'],
+        ['🪴'.repeat(64) + 'x', 'PASSWORD_TOO_LONG'],
+      ]) {
+        const rejected = await post('reset-password', { token, newPassword }, otherCookie)
+        expect(rejected.status).toBe(400)
+        expect(await rejected.json()).toMatchObject({ code })
+        noSessionCookie(rejected)
+      }
+      expect(sessionResponse.parse(await getSession(first)).user.id).toBe(targetId)
 
       const changed = await post('reset-password', body, otherCookie)
       expect(changed.status).toBe(200)

@@ -54,13 +54,17 @@ On desktop, the sidebar collapses to icons and keeps the user's initial visible.
 
 ### Credential screens
 
-`/register` and `/sign-in` compose their cards and navigation in the page. Their forms own vee-validate state, local Zod validation and native Better Auth requests. Password bounds are shared with the server configuration. Sign-in checks for a nonempty password within the maximum length, while registration also enforces the minimum.
+`/register` and `/sign-in` compose their cards and navigation in the page. Their forms own vee-validate state, local Zod validation and native Better Auth requests. Sign-in requires a nonempty password of up to 128 UTF-16 code units. Registration and reset share the 8–128 range used by the native endpoints. The forms pass through password whitespace.
+
+Registration uses the same display-name rule as profile edits. A Better Auth `before` hook validates and normalizes the name on `/sign-up/email`, preserving the other input for the native endpoint. Names rejected by the hook receive HTTP 400 `INVALID_REGISTRATION_NAME`.
 
 Registration sends new and duplicate accounts to the same verification screen. Sign-in routes there when Better Auth returns `EMAIL_NOT_VERIFIED`. Once credentials are accepted, the form clears them, announces session confirmation and blocks duplicate submissions. The guest guard replaces the history entry with the validated destination when Better Auth publishes the session, or offers a session retry if the read fails.
 
+The credential, verification, recovery and profile forms keep drafts on retryable errors. On HTTP 429 they pause submissions for the interval in Better Auth's `X-Retry-After` header and let the user retry manually.
+
 ### Verification and password recovery screens
 
-`/verify-email` pre-fills the email address from the preceding registration or sign-in using one-time client memory. Direct visits and reloads start with an empty field. The verification and recovery request forms use native `sendVerificationEmail` and `requestPasswordReset`. Both acknowledge accepted requests generically, permit manual retries and honor the native retry interval on HTTP 429.
+`/verify-email` pre-fills the email address from the preceding registration or sign-in using one-time client memory. Direct visits and reloads start with an empty field. The verification and recovery request forms use native `sendVerificationEmail` and `requestPasswordReset`. Both give a generic acknowledgement when Better Auth accepts the request. When the request cannot be confirmed, the localized error asks the user to check their email before retrying.
 
 Verification links return to `/sign-in` with the validated destination. After hydration, a recognized verification-link error offers a way to request a new link. A signed-in visitor can return to Account from the verification screen.
 
@@ -68,7 +72,7 @@ Recovery links land on `/reset-password`. The response uses `Cache-Control: priv
 
 ### Profile edits through Better Auth
 
-`/app/account` displays the email and its verification status as read-only values. The display-name form shares a Zod schema with the server. It trims surrounding whitespace and requires 1–100 Unicode code points. The rule applies to profile edits.
+`/app/account` displays the email and its verification status as read-only values. The shared Zod display-name rule trims surrounding whitespace and requires 1–100 Unicode code points.
 
 The form calls native `updateUser`. A Better Auth [before hook](https://better-auth.com/docs/concepts/hooks#before-hooks) on `/update-user` accepts only `{ name }` and passes the normalized value to the endpoint. Invalid bodies rejected by the schema receive HTTP 400 `INVALID_PROFILE_UPDATE`. Better Auth derives the user from the session and retains its origin checks and native `{ status: true }` response.
 

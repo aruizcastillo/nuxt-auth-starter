@@ -72,6 +72,7 @@ See the [hybrid rendering checks](../testing.md#hybrid-rendering-checks) for the
 
 ### 3. Complete form, locale and accessibility acceptance.
 
+- [ ] Reuse existing coverage and add tests only for missing cases. Fix issues uncovered by these checks and use the existing local browser validation procedure. The permanent browser test infrastructure is part of [Phase 9](#phase-9).
 - [ ] Check the existing forms against shared rules and authoritative endpoint validation, including password bounds and whitespace, name normalization and client-only password confirmation. Cover missing cases where invalid input bypasses the UI.
 - [ ] Verify localized pending, success and retry states for invalid credentials, unverified accounts, invalid or expired links, network failures, rate limits and uncertain email delivery. Keep drafts on recoverable errors, block duplicate mutations and keep passwords out of URLs and cleared after success.
 - [ ] Verify both configured locales on direct entry and after a language change, including translated errors with intact field values. Check labels, inline errors, announced status, first-invalid-field focus, keyboard submission, menu focus return, autofill and narrow viewports.
@@ -86,8 +87,9 @@ See the [hybrid rendering checks](../testing.md#hybrid-rendering-checks) for the
 - [ ] Use Better Auth's native `onExistingUserSignUp` callback and supported verification mechanisms.
 - [ ] Preserve existing user data, credentials and verification status. Repeated registration must not overwrite credentials, create duplicate accounts or automatically authenticate the user.
 - [ ] Return equivalent public responses regardless of account existence or verification status.
-- [ ] Reuse the existing email delivery, localization and background execution contracts.
-- [ ] Cover all three registration scenarios and email-delivery failures with meaningful HTTP tests.
+- [ ] Send every authentication email in the language selected by the user at the time of the request. Apply this to verification, verification resends, password recovery and account-exists notifications. Use server-side Nuxt i18n with the [existing locale selection](../i18n.md#locale-selection) and configured fallback as the sole source of truth. Keep the language request-scoped.
+- [ ] Keep email subjects and bodies in a dedicated namespace in the existing locale files. Resolve translations before handing the rendered message to the existing email delivery and [background execution](../decisions/005-background-tasks.md) integration. Use the existing Nuxt i18n dependency and message resources.
+- [ ] Cover all three registration scenarios and email-delivery failures with HTTP tests. Check that authentication emails follow the selected locale, including after a language change, and use the configured fallback when needed.
 
 <a id="phase-6-5"></a>
 

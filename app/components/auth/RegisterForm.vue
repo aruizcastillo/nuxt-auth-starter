@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { Field as VeeField, useForm } from 'vee-validate'
 import { z } from 'zod'
-import { maxPasswordLength, minPasswordLength } from '#shared/validation/auth'
+import { maxPasswordLength, minPasswordLength, newPasswordSchema } from '#shared/validation/auth'
+import { displayNameSchema, maxDisplayNameLength } from '#shared/validation/profile'
 import { authClient } from '~/lib/auth-client'
 
 const props = defineProps<{ callbackURL: string }>()
@@ -11,21 +12,27 @@ const id = useId()
 const form = useTemplateRef<HTMLFormElement>('form')
 const formError = ref<string>()
 const passwordBounds = { min: minPasswordLength, max: maxPasswordLength }
+const { isCoolingDown, respectRetryAfter } = useAuthRetryAfter()
 
 const { handleSubmit, isSubmitting, resetForm } = useForm({
   initialValues: { name: '', email: '', password: '' },
   validationSchema: z.object({
-    name: z.string().refine(name => name.trim().length > 0, 'auth.errors.nameRequired'),
+    name: displayNameSchema,
     email: z.email({ error: 'auth.errors.invalidEmail' }),
-    password: z.string()
-      .min(minPasswordLength, 'auth.errors.passwordTooShort')
-      .max(maxPasswordLength, 'auth.errors.passwordTooLong'),
+    password: newPasswordSchema,
   }),
 })
 
 const submitRegistration = handleSubmit(async (credentials) => {
   try {
-    const { data, error } = await authClient.signUp.email({ ...credentials, callbackURL: props.callbackURL })
+    const { data, error } = await authClient.signUp.email({
+      ...credentials,
+      callbackURL: props.callbackURL,
+      fetchOptions: {
+        retry: 0,
+        onError: ({ response }) => respectRetryAfter(response),
+      },
+    })
     if (error || !data) {
       formError.value = error?.status === 429 ? 'auth.errors.rateLimited' : 'auth.errors.registrationFailed'
       return
@@ -44,7 +51,7 @@ const submitRegistration = handleSubmit(async (credentials) => {
 })
 
 function onSubmit(event: SubmitEvent) {
-  if (isSubmitting.value) return
+  if (isSubmitting.value || isCoolingDown.value) return
   formError.value = undefined
   return submitRegistration(event)
 }
@@ -78,7 +85,7 @@ function onSubmit(event: SubmitEvent) {
             v-if="errorMessage"
             :id="`${id}-name-error`"
           >
-            {{ t(errorMessage) }}
+            {{ t(errorMessage, { max: maxDisplayNameLength }) }}
           </UiFieldError>
         </UiField>
       </VeeField>
@@ -95,7 +102,7 @@ function onSubmit(event: SubmitEvent) {
             v-bind="componentField"
             :id="`${id}-email`"
             type="email"
-            autocomplete="email"
+            autocomplete="username"
             required
             :aria-invalid="!!errorMessage"
             :aria-describedby="errorMessage ? `${id}-email-error` : undefined"
@@ -151,7 +158,7 @@ function onSubmit(event: SubmitEvent) {
 
       <UiButton
         type="submit"
-        :disabled="isSubmitting"
+        :disabled="isSubmitting || isCoolingDown"
       >
         <UiSpinner
           v-if="isSubmitting"

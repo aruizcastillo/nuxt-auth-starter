@@ -8,7 +8,7 @@ Neon is the default PostgreSQL provider, but the database layer is structured so
 
 The current implementation includes the Better Auth server endpoint, auth schema, initial migration, and email verification and password recovery, using Resend as the reference email provider.
 
-The first version focuses on email/password, email verification, password recovery, sessions and server-side authorization. The starter includes session-aware navigation and a protected account page. Authentication forms, account editing and release validation are tracked in the [roadmap](docs/roadmap/roadmap.md).
+The first version focuses on email/password, email verification, password recovery, sessions and server-side authorization. The starter includes localized authentication forms, session-aware navigation and display-name editing on the protected account page. Remaining work and release validation are tracked in the [roadmap](docs/roadmap/roadmap.md).
 
 The frontend uses shadcn-vue, Tailwind CSS 4 and Nuxt i18n.
 

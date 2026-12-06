@@ -30,11 +30,11 @@ Validate custom query parameters and bodies with Zod at the handler boundary. De
 
 ### Session-aware navigation
 
-The home and credential pages are prerendered. `/app` and `/app/account` render in the browser. Direct requests receive a generic document, and Nitro still authorizes protected API requests independently of page navigation.
+The home, sign-in, registration, verification and recovery pages each serve a shared prerendered document at an unprefixed URL. `/app` and `/app/account` serve a generic entry document and render private content in the browser after the session resolves. Nitro authorizes protected API requests independently of page navigation. See [locale selection](i18n.md#locale-selection) for the behavior during hydration and navigation.
 
-The [client plugin](../app/plugins/auth-session.client.ts) starts one Better Auth [`useSession()` observer](https://better-auth.com/docs/integrations/nuxt#use-the-session) per browser app. Route guards, the private layout and account UI share that reference. Better Auth reads `/api/auth/get-session` and owns updates on sign-in, focus and cross-tab events.
+The [client plugin](../app/plugins/auth-session.client.ts) starts one Better Auth [`useSession()` observer](https://better-auth.com/docs/integrations/nuxt#use-the-session) per browser app. Route guards, the private layout, the user menu and the profile editor share that reference. Better Auth reads `/api/auth/get-session` and owns updates on sign-in, profile saves, focus and cross-tab events.
 
-The `auth` middleware redirects a confirmed guest before entering `/app` or `/app/account`. While the initial session is pending or unavailable, the private layout shows loading or a read-only retry instead of mounting its content. A settled absence on the current private route, including expiry or revocation reported by the observer, redirects to sign-in. Recoverable background read failures keep the existing view and disable profile writes until the read succeeds.
+The `auth` middleware redirects a confirmed guest before entering `/app` or `/app/account`. During the initial session lookup, the private layout shows a loading state. A failed lookup offers a retry before private content mounts. A settled absence on the current private route, including expiry or revocation reported by the observer, redirects to sign-in. Background refreshes and recoverable lookup failures keep the existing view visible and pause profile writes until the session is confirmed again.
 
 The `guest` middleware redirects signed-in visitors away from `/sign-in` and `/register` during browser navigation. After the shared HTML hydrates, the credential pages apply the same redirect when the observer resolves a session. A lookup failure exposes a retry. Verification and password recovery pages remain reachable with an active session.
 

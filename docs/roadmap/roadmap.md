@@ -79,7 +79,7 @@ See the [hybrid rendering checks](../testing.md#hybrid-rendering-checks) for the
 
 ### Acceptance
 
-- [ ] Update [authentication](../authentication.md) and [testing](../testing.md) with the implemented session, profile and sign-out behavior.
+- [x] Update [authentication](../authentication.md) and [testing](../testing.md) with the implemented session, profile and sign-out behavior.
 
 <a id="phase-7"></a>
 

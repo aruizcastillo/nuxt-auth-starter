@@ -28,7 +28,7 @@ Profile tests cover the Unicode name limit, localized field errors and focus, dr
 
 ## Hybrid rendering checks
 
-Run lint, typecheck, the `unit` and `nuxt` projects, and the mounted [auth HTTP tests](#http-coverage). Build the actual production artifact with `pnpm build --preset node-server --dotenv .env.prerender-check` in a shell without private runtime variables. Keep `.env.prerender-check` absent so Nuxt skips local dotenv settings during this check.
+Run lint, typecheck and `pnpm test:run` for the [form and session tests](#authentication-and-account-form-coverage) and the mounted [HTTP tests](#http-coverage). Build the actual production artifact with `pnpm build --preset node-server --dotenv .env.prerender-check` in a shell without private runtime variables. Keep `.env.prerender-check` absent so Nuxt skips local dotenv settings during this check.
 
 Start the compiled server on loopback with the [disposable database](#test-target-and-commands), a fresh auth secret and a matching HTTPS auth origin. Nitro accepts the temporary TLS certificate and key as PEM values in `NITRO_SSL_CERT` and `NITRO_SSL_KEY`. For local browser automation, a Node preload can install the existing [email fixture](../test/fixtures/email-provider.ts) before importing the built server and read captured links over private IPC. Use separate browser contexts and clean up the accounts created for the run.
 
@@ -44,7 +44,7 @@ This matrix passed in Chromium on 2026-12-03 against the local production `node-
 
 For profile and sign-out changes, open Account on desktop and in the mobile sidebar. Save a display name on desktop and verify that the editor and user menu show the updated name. Leave a new draft in that tab and sign out from the mobile menu in the other tab. Return to the desktop tab and check that its draft and private content are gone. Reload the independent user's Account page to confirm their session remains active.
 
-For form changes, use the same local build and browser procedure. Open each auth route and Account in English and Spanish. Switch locale with a validation error visible and verify that the text changes while the draft stays intact. At 320 CSS pixels, check that translated actions fit within their cards. Submit with Enter, confirm that invalid submission focuses the first invalid input, and check its label and error association. Check live status during submission, focus on completion and focus return after Escape closes the user menu. Complete both credential flows using the fixture's verification and recovery links. Use a fresh browser profile with a saved disposable credential to verify native autofill and sign-in on direct entry.
+For form changes, use the same local build and browser procedure. Open each auth route and Account in English and Spanish. Exercise Nuxt i18n's `setLocale()` with a validation error visible and verify that the text changes while the draft stays intact. At 320 CSS pixels, check that translated actions fit within their cards. Submit with Enter, confirm that invalid submission focuses the first invalid input, and check its label and error association. Check live status during submission, focus on completion and focus return after Escape closes the user menu. Complete both credential flows using the fixture's verification and recovery links. Use a fresh browser profile with a saved disposable credential to verify native autofill and sign-in on direct entry.
 
 ## Email transport coverage
 
@@ -62,7 +62,7 @@ The key Node lifecycle test blocks the transport, receives signup/resend HTTP ac
 
 The mounted `/api/auth/get-session` and `/api/auth/update-user` tests cover guest denial, expired and revoked sessions, forged headers, the no-store session response and rejected writes. The profile test checks the normalized name in the session and database for two independent accounts, then replays the former cookie after signing one account out. The verification-policy regression uses a real unverified session created with a test-specific Better Auth configuration. A unit check covers lookup-error propagation in `requireSession(event)`.
 
-For session changes, run `pnpm test:run --project e2e test/e2e/auth-server.test.ts` using the disposable target below. [Phase 6.1.3](roadmap/roadmap.md#613-production-build-browser-and-session-isolation-checks) covers the production artifacts and browser acceptance matrix.
+For focused HTTP validation of session changes, run `pnpm test:run --project e2e test/e2e/auth-server.test.ts` using the disposable target below. Use the [hybrid rendering checks](#hybrid-rendering-checks) for production artifacts and browser behavior.
 
 The separate development fixture boots real Nuxt without either provider setting. It registers an account, checks that sign-in is blocked before verification, then completes verification and password reset through the native links printed to the server's terminal. The e2e project runs files sequentially because development startup regenerates root `.nuxt` types while the production fixture compiles against them. Run the suite in a checkout without an active Nuxt development server so the fixture can acquire the project lock.
 

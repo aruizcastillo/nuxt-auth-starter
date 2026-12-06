@@ -164,7 +164,7 @@ The current Neon implementation uses the HTTP driver for stateless, serverless-f
 
 Better Auth is exposed at `/api/auth` and stores users, sessions, accounts and verification records in PostgreSQL. Follow the environment and database setup above.
 
-See [authentication](docs/authentication.md) for credential verification, account access and session-aware navigation, and [Phase 11](docs/roadmap/roadmap.md#phase-11) for real email and deployment acceptance.
+See [authentication](docs/authentication.md) for credential verification, account access and session-aware navigation, and [Phase 13](docs/roadmap/roadmap.md#phase-13) for real email and deployment acceptance.
 
 ## Development commands
 
@@ -201,7 +201,7 @@ pnpm preview
 
 The reference deployment target is Vercel with Neon PostgreSQL.
 
-See [deployment](docs/deployment.md) for the current environment requirements. The complete production deployment workflow is covered by [Phase 11](docs/roadmap/roadmap.md#phase-11).
+See [deployment](docs/deployment.md) for the current environment requirements. The complete production deployment workflow is covered by [Phase 13](docs/roadmap/roadmap.md#phase-13).
 
 ### Build performance on Windows
 

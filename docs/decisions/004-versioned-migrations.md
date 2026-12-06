@@ -14,4 +14,4 @@ Use the Better Auth CLI only to generate the auth schema. Do not use its direct 
 
 ## Consequences
 
-Applied shared migrations are immutable; corrections use reviewed forward migrations. `db:push` is limited to deliberate development use. Migrations must not run on request, import, build or function cold start. Replay committed artifacts on an empty isolated target and check rerun idempotence. See [database procedure](../database.md#migration-procedure); release-job automation remains [planned](../roadmap/roadmap.md#phase-11).
+Applied shared migrations are immutable; corrections use reviewed forward migrations. `db:push` is limited to deliberate development use. Migrations must not run on request, import, build or function cold start. Replay committed artifacts on an empty isolated target and check rerun idempotence. See [database procedure](../database.md#migration-procedure); release-job automation remains [planned](../roadmap/roadmap.md#phase-13).

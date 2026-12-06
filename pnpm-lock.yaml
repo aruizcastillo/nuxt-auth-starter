@@ -115,9 +115,6 @@ importers:
       '@lucide/vue':
         specifier: ^1.57.0
         version: 1.57.0(vue@3.5.44(typescript@6.0.3))
-      '@neondatabase/serverless':
-        specifier: ^1.2.0
-        version: 1.2.0
       '@nuxtjs/i18n':
         specifier: ^10.6.0
         version: 10.6.0(@nuxt/schema@4.6.1)(@vercel/functions@3.10.1(ws@8.22.0))(@vue/compiler-dom@3.5.44)(db0@0.3.4(drizzle-orm@1.0.0-rc.6(@neondatabase/serverless@1.2.0)(zod@4.6.7)))(dotenv@17.4.2)(esbuild@0.28.2)(giget@3.3.1)(ioredis@5.11.1(supports-color@10.2.2))(jiti@2.7.0)(rolldown@1.2.14)(rollup@4.64.7)(supports-color@10.2.2)(typescript@6.0.3)(vite@8.3.4(@types/node@26.6.5)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(yaml@2.9.1))(vue@3.5.44(typescript@6.0.3))
@@ -7496,7 +7493,8 @@ snapshots:
 
   '@neon/sdk@6.0.0': {}
 
-  '@neondatabase/serverless@1.2.0': {}
+  '@neondatabase/serverless@1.2.0':
+    optional: true
 
   '@noble/ciphers@2.4.0': {}
 

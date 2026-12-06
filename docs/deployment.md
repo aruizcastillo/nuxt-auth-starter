@@ -8,6 +8,8 @@ Use the [README](../README.md#requirements) for the supported Node/pnpm versions
 
 The Vercel function runtime is explicitly `nodejs24.x` through `nitro.vercel.functions.runtime`, matching the project's Node 24 requirement. Installed Nitro 2.13.4's automatic mapping stops at Node 22, so building under Node 24 alone is insufficient. Vercel [supports Node 24](https://vercel.com/docs/functions/runtimes/node-js/node-js-versions); select 24.x for the project's build environment as well. Recheck this explicit setting when upgrading Nitro.
 
+Each Nitro instance uses a lazy, bounded PostgreSQL TCP pool. Local Node shutdown uses the Nitro `close` hook. Vercel attachment via `attachDatabasePool` and deployed connection lifecycle checks are part of [Phase 13](roadmap/roadmap.md#phase-13). See [runtime integration](database.md#runtime-integration).
+
 ## Background tasks
 
 The request integration registers the email promise directly with Nitro 2's `event.waitUntil`; it contains no hosting detection or execution providers. The sender is initialized by a synchronous Nitro plugin, with the development/production policy in [authentication](authentication.md#configuration-and-initialization). Only the sender is shared; request events are never retained globally.

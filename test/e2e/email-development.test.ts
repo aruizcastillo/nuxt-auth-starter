@@ -24,7 +24,7 @@ await setup({
     NUXT_EMAIL_FROM: '',
   },
 })
-afterAll(() => fixtures.cleanup())
+afterAll(() => fixtures.close())
 
 const logPrefix = '[auth-email:development] '
 const consoleMessage = z.object({

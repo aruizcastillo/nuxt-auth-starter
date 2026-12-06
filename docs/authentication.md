@@ -4,7 +4,7 @@
 
 `server/auth/options.ts` is the typed Better Auth factory. It accepts parsed auth settings, the existing Drizzle client and an optional `SendEmail` function. The CLI omits the function and needs no email or Nitro initialization. Runtime assembly creates auth per request and supplies a function that registers delivery with that request's `event.waitUntil`. The catch-all forwards `event.req` to the native handler.
 
-Better Auth, its Drizzle adapter and the schema CLI resolve to **1.7.27**. The adapter uses `@better-auth/drizzle-adapter/relations-v2`, PostgreSQL, explicit table mapping and `transaction: false` for the reference Neon HTTP driver's capabilities. See [database](database.md#runtime-integration) and [ADR 002](decisions/002-neon-http.md). Sessions are database-authoritative and cookie caching is disabled ([ADR 003](decisions/003-cookie-cache-disabled.md)).
+Better Auth, its Drizzle adapter and the schema CLI resolve to **1.7.27**. The adapter uses `@better-auth/drizzle-adapter/relations-v2`, PostgreSQL, explicit table mapping and `transaction: true`. Sessions are database-authoritative and cookie caching is disabled. See [database](database.md#runtime-integration) and [ADR 003](decisions/003-cookie-cache-disabled.md).
 
 ## Credential and verification policy
 
@@ -14,7 +14,7 @@ Registration sends verification through `sendOnSignUp: true`, creates no session
 
 Verification uses Better Auth's URL unchanged. `autoSignInAfterVerification: false` requires explicit sign-in afterward. `sendOnSignIn: false` avoids adding another mail trigger; the native resend endpoint remains available. Tokens default to one hour. Replaying a valid verification link for an already verified account succeeds without creating a session; missing, altered and expired links fail through native responses/redirects.
 
-Recovery also uses the native callback and link. A successful reset consumes its token, revokes all prior sessions and requires new sign-in. With the reference adapter's transactions disabled, token consumption, revocation and password update are not an atomic unit. Failures can consume the token before all operations finish; do not automatically retry or claim rollback guarantees.
+Recovery uses the native callback and link. Better Auth consumes the token, revokes the user's prior sessions and writes the new password in one database transaction. A failed password write preserves the old password, prior sessions and the valid reset link. A successful reset requires signing in again. See the [HTTP checks](testing.md#http-coverage).
 
 ## Session requirement
 
@@ -97,7 +97,7 @@ Use **Resend verification email** on `/verify-email` to request another link for
 
 ### Verification and recovery delivery
 
-The email service waits for the provider's result and propagates failures. Only the request integration registers its promise with `event.waitUntil`, observes rejection and returns without waiting for provider acceptance. Registration occurs before transport I/O. A registration failure prevents the send, logs a sanitized event and throws a sanitized integration error. There is no auth preflight hook, sender-preparation cache, execution provider or `advanced.backgroundTasks.handler`.
+Better Auth invokes the sign-up verification callback after the database commits the user and credential. A rolled-back sign-up does not dispatch email. The request integration registers the send with `event.waitUntil` before transport I/O, observes rejection and returns without waiting for provider acceptance. Failure to register the background task prevents the send, logs a sanitized event and throws a sanitized integration error.
 
 Better Auth's `runInBackgroundOrAwait` catches callback failures during registration and recovery. Explicit verification resend awaits the callback directly and may expose a registration failure as an HTTP error. Anonymous resend retains its native 500 ms floor. Provider failures inside the registered task leave the HTTP acknowledgement intact. See the matching [context](https://github.com/better-auth/better-auth/blob/v1.7.27/packages/better-auth/src/context/create-context.ts) and [resend source](https://github.com/better-auth/better-auth/blob/v1.7.27/packages/better-auth/src/api/routes/email-verification.ts).
 

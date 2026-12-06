@@ -1,8 +1,7 @@
 import { useRuntimeConfig, type RequestEvent } from 'nuxt/server'
 import { createAuth } from '../auth/options'
-import { createDatabase } from '../database'
+import { useRuntimeDatabase } from '../database/runtime'
 import { parseAuthConfig } from '../auth/config'
-import { parseDatabaseConfig } from '../database/config'
 import { createEmailSender, type SendEmail } from '../email'
 
 let emailSender: SendEmail | undefined
@@ -15,8 +14,7 @@ export function initializeAuthEmail(development = import.meta.dev) {
 export function useServerAuth(event: RequestEvent) {
   const config = useRuntimeConfig()
   const settings = parseAuthConfig(config, import.meta.dev)
-  const { databaseUrl } = parseDatabaseConfig(config)
-  return createAuth(settings, createDatabase(databaseUrl), async (email, purpose) => {
+  return createAuth(settings, useRuntimeDatabase(), async (email, purpose) => {
     let registered = false
     // Defer I/O until registration succeeds; the caught task never rejects unobserved.
     const task = Promise.resolve().then(async () => {

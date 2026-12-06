@@ -128,7 +128,7 @@ The reference deployment architecture is Vercel-first, with Neon as the default 
 
 PostgreSQL and Drizzle define the database contract. Keep Neon-specific client behavior and operational workflow isolated within its provider integration.
 
-The reference implementation uses `@neondatabase/serverless` with the Neon HTTP driver for stateless, serverless-friendly database access. Review driver-specific capabilities, including transaction behavior, when replacing the database client.
+The reference implementation uses the PostgreSQL TCP driver bundled at `drizzle-orm/postgres` with `verify-full` for both the pooled runtime connection and Kit's direct connection. Preserve interactive transactions and the bounded pool lifecycle when replacing the client. See [ADR 006](docs/decisions/006-postgres-tcp.md).
 
 Do not introduce long-running Node server or traditional pool assumptions into the reference serverless implementation.
 

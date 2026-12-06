@@ -4,21 +4,21 @@
 
 PostgreSQL is the persistence requirement. Drizzle owns the typed schema, relations, queries and migrations; Better Auth owns authentication and its persisted models. These are independent of the hosting provider.
 
-Neon is the default/reference implementation. Its HTTP driver, CLI, branches and pooled/direct connection workflow belong to that integration. See [Using another PostgreSQL provider](../README.md#using-another-postgresql-provider) for the replacement procedure.
+Neon is the reference provider. The reference integration uses Neon CLI, isolated branches and the pooled/direct connection workflow. See [Using another PostgreSQL provider](../README.md#using-another-postgresql-provider) for the replacement procedure.
 
 ## Runtime integration
 
 `server/database/index.ts` is the public client boundary. It exports `createDatabase(databaseUrl: string)` and `Database = ReturnType<typeof createDatabase>`. Runtime auth, auth tooling and test helpers import through this entry point rather than directly from the provider. The type follows the selected implementation and preserves Drizzle's inference; it is not a generic driver interface.
 
-`server/database/providers/neon.ts` implements the reference factory. It constructs `drizzle({ client: neon(databaseUrl), relations })` using `@neondatabase/serverless` 1.2.0 and Drizzle ORM 1.0.0-rc.6. Constructing it does not execute a query; there is no persistent pool, global client, public database probe or startup query.
+`server/database/providers/neon.ts` uses the TCP driver bundled at `drizzle-orm/postgres` in Drizzle ORM 1.0.0-rc.6. It configures `ssl: 'verify-full'` to verify the certificate and hostname, including when a Neon URL contains `sslmode=require`. The factory creates the pool without opening connections. The driver detects Neon's transaction pooler and manages broken connections and reconnection.
 
-Server consumers obtain `useRuntimeConfig()` from `nuxt/server`, validate it with `parseDatabaseConfig` from `server/database/config.ts`, and pass `databaseUrl` to the factory. Validation requires a PostgreSQL protocol and hostname. Keep imports under `server/`; callers must handle driver errors without returning connection objects or credentials to clients.
+`server/database/runtime.ts` validates the private `useRuntimeConfig()` URL on first use and shares the database and `db.$client` across requests within one Nitro instance. The pool allows four connections, with a five-second connect timeout, a ten-second acquisition timeout and a five-second idle timeout. Nitro awaits `db.$client.end()` during its `close` hook. Auth instances and their email callbacks are request-scoped. See [deployment](deployment.md#current-support) for Vercel acceptance.
 
-`server/database/schema/index.ts` owns the provider-independent `authTables` mapping and composed relations: full `defineRelations(authTables)` entries followed by generated `authRelations`. This keeps regeneration separate from application composition. The auth adapter imports the table mapping directly. See [ADR 002](decisions/002-neon-http.md) for the HTTP transport constraint.
+`server/database/schema/index.ts` owns the provider-independent `authTables` mapping and composed relations: full `defineRelations(authTables)` entries followed by generated `authRelations`. This keeps regeneration separate from application composition. The auth adapter imports the table mapping directly. See [ADR 006](decisions/006-postgres-tcp.md) for the driver and transaction decision.
 
 ## Environment convention
 
-[README](../README.md#environment-configuration) is the canonical variable and setup reference. Nuxt uses its matching private runtime override; Neon tooling and Kit retain their own variable names. There is no build-time alias mapping. `drizzle.config.ts` loads `dotenv/config`, reads `DATABASE_URL_UNPOOLED`, and includes `dbCredentials` only when nonempty. Kit owns command-specific credential requirements; there is no command detection or custom CLI parser.
+[README](../README.md#environment-configuration) is the canonical variable and setup reference. `drizzle.config.ts` loads `dotenv/config` independently of Nuxt. When `DATABASE_URL_UNPOOLED` is set, the config supplies a one-connection TCP pool with `verify-full` via Kit's `dbCredentials.client`. This selects the direct TCP path for Neon. Pool construction keeps schema generation offline, and Kit owns command-specific credential requirements.
 
 Nuxt and Kit use `.env` by default. Explicit Neon pulls target that file and preserve unrelated entries; synchronize the Nuxt URL after pulling. Existing process variables can override file values. Environment isolation and deployment loading are described in [deployment](deployment.md).
 
@@ -64,4 +64,4 @@ For a schema change:
 
 See [testing](testing.md#migration-validation) for empty-target replay, catalog inspection, idempotence and drift checks.
 
-References: [Neon integration](https://orm.drizzle.team/docs/connect-neon), [Kit generate](https://orm.drizzle.team/docs/drizzle-kit-generate), [Kit migrate](https://orm.drizzle.team/docs/drizzle-kit-migrate).
+References: [Drizzle 1.0.0-rc.6](https://orm.drizzle.team/docs/latest-releases/drizzle-orm-v1rc6), [Neon TLS](https://neon.com/docs/connect/connect-securely), [Kit generate](https://orm.drizzle.team/docs/drizzle-kit-generate), [Kit migrate](https://orm.drizzle.team/docs/drizzle-kit-migrate).

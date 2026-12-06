@@ -140,7 +140,7 @@ PostgreSQL is required. Neon is only the reference provider included with the st
    pnpm db:migrate
    ```
 
-Drizzle Kit uses `DATABASE_URL_UNPOOLED`, while the Nuxt server uses `NUXT_DATABASE_URL`.
+The Nuxt server connects to the pooled host and Drizzle Kit connects to the direct host. Both use PostgreSQL over TCP and verify the server certificate and hostname (`verify-full`). See [database integration](docs/database.md#runtime-integration).
 
 For schema changes, follow the [database migration procedure](docs/database.md#migration-procedure) and [versioned migration policy](docs/decisions/004-versioned-migrations.md).
 
@@ -150,15 +150,13 @@ Neon is the reference implementation, not a requirement of the application archi
 
 To use another PostgreSQL provider:
 
-1. Replace `server/database/providers/neon.ts` with a Drizzle-compatible PostgreSQL client for your runtime.
-2. Update `server/database/index.ts` to export the new `createDatabase` implementation.
-3. Provide the corresponding runtime and migration connections through `NUXT_DATABASE_URL` and `DATABASE_URL_UNPOOLED`.
-4. Review driver-specific behavior, including the Better Auth adapter's `transaction: false` setting.
-5. Adapt provider-specific tooling, deployment and test setup.
+1. Provide the new provider's pooled runtime URL and direct migration URL through `NUXT_DATABASE_URL` and `DATABASE_URL_UNPOOLED`.
+2. Verify TLS, pool lifecycle and interactive transactions with the provider. If a different client is needed, select its implementation through `server/database/index.ts`.
+3. Adapt provider tooling, deployment and integration test setup.
 
 The schema, relations, migrations and Better Auth PostgreSQL integration should remain unchanged.
 
-The current Neon implementation uses the HTTP driver for stateless, serverless-friendly database access. See [ADR 002](docs/decisions/002-neon-http.md) for the reasoning and transaction constraints.
+See [ADR 006](docs/decisions/006-postgres-tcp.md) for the driver and transaction decision.
 
 ## Authentication setup
 
@@ -218,7 +216,7 @@ The project retains Nuxt 4 / Nitro 2 and Nitro's default dependency tracing. See
 - [Roadmap](docs/roadmap/roadmap.md) — remaining work and production acceptance criteria.
 - Architectural decisions:
   - [Better Auth](docs/decisions/001-better-auth.md)
-  - [Neon HTTP](docs/decisions/002-neon-http.md)
+  - [PostgreSQL TCP and auth transactions](docs/decisions/006-postgres-tcp.md)
   - [Cookie cache](docs/decisions/003-cookie-cache-disabled.md)
   - [Versioned migrations](docs/decisions/004-versioned-migrations.md)
   - [Background execution](docs/decisions/005-background-tasks.md)

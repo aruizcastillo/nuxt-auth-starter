@@ -97,7 +97,7 @@ async function onSuccess() {
         <UiButton
           variant="link"
           size="sm"
-          class="px-0"
+          class="h-auto min-h-8 max-w-full px-0 text-left whitespace-normal"
           as-child
         >
           <NuxtLink

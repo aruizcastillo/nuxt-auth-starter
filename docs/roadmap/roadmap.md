@@ -72,10 +72,10 @@ See the [hybrid rendering checks](../testing.md#hybrid-rendering-checks) for the
 
 ### 3. Complete form, locale and accessibility acceptance.
 
-- [ ] Reuse existing coverage and add tests only for missing cases. Fix issues uncovered by these checks and use the existing local browser validation procedure. The permanent browser test infrastructure is part of [Phase 9](#phase-9).
-- [ ] Check the existing forms against shared rules and authoritative endpoint validation, including password bounds and whitespace, name normalization and client-only password confirmation. Cover missing cases where invalid input bypasses the UI.
-- [ ] Verify localized pending, success and retry states for invalid credentials, unverified accounts, invalid or expired links, network failures, rate limits and uncertain email delivery. Keep drafts on recoverable errors, block duplicate mutations and keep passwords out of URLs and cleared after success.
-- [ ] Verify both configured locales on direct entry and after a language change, including translated errors with intact field values. Check labels, inline errors, announced status, first-invalid-field focus, keyboard submission, menu focus return, autofill and narrow viewports.
+- [x] Reuse existing coverage and add tests only for missing cases. Fix issues uncovered by these checks and use the existing local browser validation procedure. The permanent browser test infrastructure is part of [Phase 9](#phase-9).
+- [x] Check the existing forms against shared rules and authoritative endpoint validation, including password bounds and whitespace, name normalization and client-only password confirmation. Cover missing cases where invalid input bypasses the UI.
+- [x] Verify localized pending, success and retry states for invalid credentials, unverified accounts, invalid or expired links, network failures, rate limits and uncertain email delivery. Keep drafts on recoverable errors, block duplicate mutations and keep passwords out of URLs and cleared after success.
+- [x] Verify both configured locales on direct entry and after a language change, including translated errors with intact field values. Check labels, inline errors, announced status, first-invalid-field focus, keyboard submission, menu focus return, autofill and narrow viewports.
 
 ### 4. Handle repeated registration attempts.
 

@@ -309,7 +309,7 @@ describe('mounted Better Auth server', () => {
 describe('mounted verification and recovery', () => {
   it('finishes HTTP before provider acceptance and requires explicit sign-in after verification', async () => {
     const credentials = fixtures.credentials()
-    const destination = '/app/account?tab=profile&tab=security#display-name'
+    const destination = '/account?tab=profile&tab=security#display-name'
     const callbackURL = `/sign-in?${new URLSearchParams({ redirect: destination })}`
     await emailControl(credentials.email, 'configure', 'pending')
     try {
@@ -337,8 +337,11 @@ describe('mounted verification and recovery', () => {
       expect(location).toBe(callbackURL)
       const landing = await fetch(callbackURL)
       expect(landing.status).toBe(200)
+      expect(landing.headers.get('x-robots-tag')).toBe('noindex')
       const signInHTML = await landing.text()
-      expect(signInHTML).toContain('autocomplete="current-password"')
+      expect(signInHTML).toContain('id="__nuxt"')
+      expect(signInHTML).toContain('type="module"')
+      expect(signInHTML).not.toContain('<form')
       expect(signInHTML).not.toContain('This verification link is invalid or has expired.')
       expect(new URL(location!, origin).searchParams.get('redirect')).toBe(destination)
       expect(await getSession()).toBeNull()
@@ -423,7 +426,7 @@ describe('mounted verification and recovery', () => {
     const second = sessionCookie(await post('sign-in/email', credentials))
     const otherCookie = sessionCookie(await verifiedSignUp(other))
     const targetId = sessionResponse.parse(await getSession(first)).user.id
-    const returnTo = '/app/account?tab=profile#name'
+    const returnTo = '/account?tab=profile#name'
     const redirectTo = `/reset-password?${new URLSearchParams({ redirect: returnTo })}`
     await emailControl(credentials.email, 'configure', 'pending')
     try {
@@ -448,7 +451,7 @@ describe('mounted verification and recovery', () => {
       expect(landing.headers.get('referrer-policy')).toBe('no-referrer')
       const landingHTML = await landing.text()
       expect(landingHTML).not.toContain('autocomplete="new-password"')
-      expect(landingHTML.includes(token), 'Reset token must stay out of the SSR HTML').toBe(false)
+      expect(landingHTML.includes(token), 'Reset token must stay out of the initial HTML').toBe(false)
 
       for (const [newPassword, code] of [
         ['1234567', 'PASSWORD_TOO_SHORT'],

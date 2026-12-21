@@ -2,10 +2,8 @@
 {
   "app": {
     "name": "Nuxt Auth Starter",
-    "title": "Nuxt Auth Starter",
-    "description": "Una plantilla de Nuxt con autenticación preconfigurada."
+    "title": "Nuxt Auth Starter"
   },
-  "home": { "greeting": "¡Hola, Nuxt!" },
   "navigation": {
     "main": "Navegación principal",
     "home": "Inicio",

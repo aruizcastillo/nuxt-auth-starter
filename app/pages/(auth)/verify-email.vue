@@ -2,6 +2,8 @@
 import { safeRedirect } from '#shared/utils/safe-redirect'
 import { sessionStatus } from '~/lib/session-access'
 
+definePageMeta({ layout: 'auth' })
+
 const route = useRoute()
 const router = useRouter()
 const verificationEmail = useVerificationEmail()
@@ -12,8 +14,7 @@ const heading = useTemplateRef<HTMLHeadingElement>('heading')
 const signInLink = computed(() => ({ path: '/sign-in', query: { redirect: safeRedirect(route.query.redirect) } }))
 const callbackURL = computed(() => router.resolve(signInLink.value).fullPath)
 const session = useClientSession()
-const ready = useAuthLinkReady()
-const signedIn = computed(() => ready.value && sessionStatus(session?.value) === 'authenticated')
+const signedIn = computed(() => sessionStatus(session.value) === 'authenticated')
 
 if (initialEmail) {
   onMounted(() => heading.value?.focus())
@@ -54,7 +55,7 @@ if (initialEmail) {
           class="px-0"
           as-child
         >
-          <NuxtLink :to="signedIn ? '/app/account' : signInLink">
+          <NuxtLink :to="signedIn ? '/account' : signInLink">
             {{ $t(signedIn ? 'auth.goToAccount' : 'auth.signIn') }}
           </NuxtLink>
         </UiButton>

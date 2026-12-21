@@ -10,8 +10,8 @@ export function usePrivateAccess() {
   const session = useClientSession()
   const nuxtApp = useNuxtApp()
   const router = useRouter()
-  const status = computed(() => sessionStatus(session?.value))
-  const user = computed(() => session?.value.data?.user)
+  const status = computed(() => sessionStatus(session.value))
+  const user = computed(() => session.value.data?.user)
   const activeSignOut = shallowRef<SignOutAttempt>()
   const signingOut = computed(() => activeSignOut.value !== undefined)
   const signOutError = ref<'rejected' | 'uncertain'>()
@@ -60,7 +60,7 @@ export function usePrivateAccess() {
   }, { immediate: true })
 
   async function refetch() {
-    await session?.value.refetch()
+    await session.value.refetch()
   }
 
   async function signOut() {

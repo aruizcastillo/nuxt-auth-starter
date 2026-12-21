@@ -1,6 +1,5 @@
 <script setup lang="ts">
 definePageMeta({
-  layout: 'application',
   middleware: 'auth',
 })
 </script>
@@ -12,7 +11,7 @@ definePageMeta({
     </h1>
     <div>
       <UiButton as-child>
-        <NuxtLink to="/app/account">{{ $t('navigation.account') }}</NuxtLink>
+        <NuxtLink to="/account">{{ $t('navigation.account') }}</NuxtLink>
       </UiButton>
     </div>
   </UiPageContainer>

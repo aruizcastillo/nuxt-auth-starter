@@ -13,8 +13,7 @@ const props = withDefaults(defineProps<{
   defaultOpen: true,
 })
 
-// Tailwind's md breakpoint. Use the desktop branch on the server and during hydration.
-const isDesktop = useMediaQuery('(min-width: 48rem)', { ssrWidth: 768 })
+const isDesktop = useMediaQuery('(min-width: 48rem)')
 const isMobile = computed(() => !isDesktop.value)
 const openMobile = ref(false)
 

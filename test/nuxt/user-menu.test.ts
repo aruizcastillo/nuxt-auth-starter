@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { h, nextTick, shallowRef } from 'vue'
 import App from '~/app.vue'
 import UserMenu from '~/components/UserMenu.vue'
-import ApplicationLayout from '~/layouts/application.vue'
+import ApplicationLayout from '~/layouts/default.vue'
 
 const { signOut, updateUser, signInEmail, refetch, navigateDocument } = vi.hoisted(() => ({
   signOut: vi.fn(), updateUser: vi.fn(), signInEmail: vi.fn(), refetch: vi.fn(),
@@ -51,6 +51,34 @@ beforeEach(() => {
   })
 })
 
+it('keeps desktop navigation inside the private layout and remembers its state', async () => {
+  localStorage.removeItem('sidebar_state')
+  try {
+    const wrapper = await mountSuspended(App, { route: '/' })
+    const trigger = wrapper.get('header [data-sidebar="trigger"]')
+    expect(wrapper.get('a[href="/"]').attributes('aria-label')).toBe('Home')
+    expect(wrapper.find('footer').exists()).toBe(true)
+    expect(trigger.attributes('aria-expanded')).toBe('true')
+    await trigger.trigger('click')
+    expect(localStorage.getItem('sidebar_state')).toBe('false')
+    expect(document.cookie).not.toContain('sidebar_state=')
+    wrapper.unmount()
+    const reloaded = await mountSuspended(App, { route: '/account' })
+    expect(reloaded.get('header [data-sidebar="trigger"]').attributes('aria-expanded')).toBe('false')
+  }
+  finally {
+    localStorage.removeItem('sidebar_state')
+  }
+})
+
+it.each(['/sign-in', '/register'])('omits private navigation on %s', async (route) => {
+  liveSession.value = observe(null)
+  const wrapper = await mountSuspended(App, { route })
+  expect(wrapper.find('header svg').exists()).toBe(true)
+  expect(wrapper.find('footer').exists()).toBe(true)
+  expect(wrapper.find('[data-sidebar="trigger"], a[href="/"], a[href="/account"]').exists()).toBe(false)
+})
+
 function menuItem(label: string) {
   const item = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
     .find(node => node.textContent?.trim() === label)
@@ -65,7 +93,7 @@ it('renders one initial and localized actions without a sidebar provider', async
   expect(wrapper.find('img').exists()).toBe(false)
   expect(trigger.attributes('aria-label')).toContain('User menu for')
   await trigger.trigger('click')
-  expect(menuItem('Account').getAttribute('href')).toBe('/app/account')
+  expect(menuItem('Account').getAttribute('href')).toBe('/account')
   menuItem('Sign out').click()
   await nextTick()
   expect(wrapper.emitted('signOut')).toHaveLength(1)
@@ -90,7 +118,7 @@ it.each([
   { locale: 'es', pending: 'Comprobando tu sesión…', error: 'No se pudo comprobar tu sesión. Vuelve a intentarlo.', retry: 'Volver a intentar' },
 ] as const)('gates private content and offers a localized session retry ($locale)', async ({ locale, pending, error, retry }) => {
   liveSession.value = { ...observe(null), isPending: true }
-  const wrapper = await mountSuspended(App, { route: '/app/account' })
+  const wrapper = await mountSuspended(App, { route: '/account' })
   const i18n = wrapper.vm.$i18n
   const originalLocale = i18n.locale
 
@@ -126,28 +154,28 @@ it.each(['/sign-in', '/register'])('redirects an active session resolved after e
   liveSession.value = observe(null, { status: 503 })
   await vi.waitFor(() => expect(wrapper.get('[role="alert"]').text()).toContain('check your session'))
   await wrapper.get('[role="alert"] + button').trigger('click')
-  await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/app'))
+  await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/'))
   expect(refetch).toHaveBeenCalledOnce()
 })
 
 it.each([
   {
-    path: '/app/account?tab=profile#display-name',
+    path: '/account?tab=profile#display-name',
     middleware: 'auth',
     content: '[role="status"]',
     user: null,
-    destination: { path: '/sign-in', query: { redirect: '/app/account?tab=profile#display-name' } },
+    destination: { path: '/sign-in', query: { redirect: '/account?tab=profile#display-name' } },
   },
   {
-    path: '/sign-in?redirect=/app/account',
+    path: '/sign-in?redirect=/account',
     middleware: 'guest',
     content: 'form',
     user,
-    destination: { path: '/app/account', query: {} },
+    destination: { path: '/account', query: {} },
   },
 ] as const)('redirects when the session resolves on a route with $middleware in its middleware array', async (testCase) => {
   liveSession.value = { ...observe(null), isPending: true }
-  const wrapper = await mountSuspended(App, { route: '/' })
+  const wrapper = await mountSuspended(App, { route: '/forgot-password' })
   const router = wrapper.vm.$router
   const record = router.resolve(testCase.path).matched.at(-1)
   if (!record) throw new Error(`Missing route record for ${testCase.path}`)
@@ -204,7 +232,7 @@ it('renders the menu for other layout content and signs out only once per attemp
 
 it('keeps the view and offers retry when neither the sign-out nor the session lookup confirms it', async () => {
   signOut.mockResolvedValueOnce({ data: { success: false }, error: null })
-  const wrapper = await mountSuspended(ApplicationLayout, { attachTo: document.body, route: '/app/account' })
+  const wrapper = await mountSuspended(ApplicationLayout, { attachTo: document.body, route: '/account' })
   const lookup = Promise.withResolvers<undefined>()
   refetch.mockImplementationOnce(async () => {
     await lookup.promise
@@ -223,7 +251,7 @@ it('keeps the view and offers retry when neither the sign-out nor the session lo
   lookup.resolve(undefined)
   await vi.waitFor(() => expect(wrapper.get('[role="alert"]').text()).toContain('We couldn\'t confirm sign-out'))
   expect(wrapper.get('[data-slot="sidebar-footer"]').text()).toContain(user.email)
-  expect(wrapper.vm.$router.currentRoute.value.path).toBe('/app/account')
+  expect(wrapper.vm.$router.currentRoute.value.path).toBe('/account')
   expect(menuItem('Sign out').getAttribute('aria-disabled')).toBeNull()
   signedIn = false
   await wrapper.get('[role="alert"] + div button').trigger('click')
@@ -236,7 +264,7 @@ it.each([false, true])('ignores a late sign-out after a change of identity (retu
   const firstAttempt = Promise.withResolvers<{ data: { success: true }, error: null }>()
   const currentAttempt = Promise.withResolvers<{ error: { status: number } }>()
   signOut.mockReturnValueOnce(firstAttempt.promise).mockReturnValueOnce(currentAttempt.promise)
-  const wrapper = await mountSuspended(ApplicationLayout, { attachTo: document.body, route: '/app/account' })
+  const wrapper = await mountSuspended(ApplicationLayout, { attachTo: document.body, route: '/account' })
   const trigger = wrapper.get('button[aria-haspopup="menu"]')
 
   await trigger.trigger('click')
@@ -272,7 +300,7 @@ it.each([
   refetch.mockImplementationOnce(async () => {
     liveSession.value = { ...observe(user), isRefetching: true }
   })
-  const wrapper = await mountSuspended(ApplicationLayout, { attachTo: document.body, route: '/app/account' })
+  const wrapper = await mountSuspended(ApplicationLayout, { attachTo: document.body, route: '/account' })
   const trigger = wrapper.get('button[aria-haspopup="menu"]')
   await trigger.trigger('click')
   menuItem('Sign out').click()
@@ -289,7 +317,7 @@ it.each([
   if (account) {
     await vi.waitFor(() => expect(wrapper.get('[role="alert"]').text()).toContain('We couldn\'t confirm sign-out'))
     expect(menuItem('Sign out').getAttribute('aria-disabled')).toBeNull()
-    expect(wrapper.vm.$router.currentRoute.value.path).toBe('/app/account')
+    expect(wrapper.vm.$router.currentRoute.value.path).toBe('/account')
   }
   else {
     await vi.waitFor(() => expect(wrapper.vm.$router.currentRoute.value.fullPath).toBe('/sign-in'))
@@ -307,15 +335,15 @@ it('clears the account on confirmed session loss during sign-out and ignores its
   updateUser.mockReturnValueOnce(save.promise)
   signInEmail.mockResolvedValueOnce({ data: { redirect: false }, error: null })
 
-  const wrapper = await mountSuspended(App, { attachTo: document.body, route: '/app/account?tab=profile' })
+  const wrapper = await mountSuspended(App, { attachTo: document.body, route: '/account?tab=profile' })
   await vi.waitFor(() => {
-    expect(wrapper.vm.$router.currentRoute.value.fullPath).toBe('/app/account?tab=profile')
+    expect(wrapper.vm.$router.currentRoute.value.fullPath).toBe('/account?tab=profile')
     expect(wrapper.find('input[name="name"]').exists(), wrapper.text().slice(0, 250)).toBe(true)
   })
   const router = wrapper.vm.$router
   const enteredPrivate = vi.fn()
   const removeGuard = router.beforeEach((to) => {
-    if (to.path === '/app/account' && signedIn) enteredPrivate(to.fullPath)
+    if (to.path === '/account' && signedIn) enteredPrivate(to.fullPath)
   })
 
   try {
@@ -341,7 +369,7 @@ it('clears the account on confirmed session loss during sign-out and ignores its
     expect(wrapper.text()).not.toContain(user.email)
     expect(wrapper.text()).not.toContain('Your name was saved.')
 
-    const destination = '/app/account?tab=profile#display-name'
+    const destination = '/account?tab=profile#display-name'
     await router.push(destination)
     expect(router.currentRoute.value.path).toBe('/sign-in')
     expect(router.currentRoute.value.query.redirect).toBe(destination)
@@ -368,7 +396,7 @@ it('clears the account on confirmed session loss during sign-out and ignores its
 it('treats a guest snapshot published alongside a sign-out rejection as a completed sign-out', async () => {
   const pending = Promise.withResolvers<{ error: { status: number } }>()
   signOut.mockReturnValueOnce(pending.promise)
-  const wrapper = await mountSuspended(ApplicationLayout, { attachTo: document.body, route: '/app/account?tab=profile' })
+  const wrapper = await mountSuspended(ApplicationLayout, { attachTo: document.body, route: '/account?tab=profile' })
   await wrapper.get('button[aria-haspopup="menu"]').trigger('click')
   menuItem('Sign out').click()
   await vi.waitFor(() => expect(signOut).toHaveBeenCalledOnce())
@@ -383,13 +411,13 @@ it('treats a guest snapshot published alongside a sign-out rejection as a comple
 })
 
 it('uses the same exit when the native observer detects expiry outside sign-out', async () => {
-  const wrapper = await mountSuspended(App, { route: '/app/account?tab=profile' })
+  const wrapper = await mountSuspended(App, { route: '/account?tab=profile' })
   await vi.waitFor(() => expect(wrapper.find('input[name="name"]').exists()).toBe(true))
   signedIn = false
   liveSession.value = observe(null)
   await vi.waitFor(() => {
     expect(wrapper.vm.$router.currentRoute.value.path).toBe('/sign-in')
-    expect(wrapper.vm.$router.currentRoute.value.query.redirect).toBe('/app/account?tab=profile')
+    expect(wrapper.vm.$router.currentRoute.value.query.redirect).toBe('/account?tab=profile')
     expect(wrapper.text()).not.toContain(user.email)
   })
   expect(signOut).not.toHaveBeenCalled()

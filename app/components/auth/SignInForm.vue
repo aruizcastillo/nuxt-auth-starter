@@ -28,7 +28,7 @@ const statusMessage = computed(() => {
   return isSubmitting.value ? t('auth.signingIn') : ''
 })
 
-watch(() => sessionStatus(session?.value), (status) => {
+watch(() => sessionStatus(session.value), (status) => {
   if (!awaitingSession.value || status === 'pending' || status === 'authenticated') return
 
   awaitingSession.value = false

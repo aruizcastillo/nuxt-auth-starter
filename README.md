@@ -2,7 +2,7 @@
 
 ## Project overview
 
-A reusable Nuxt 4 starter with a public application shell and server-side authentication powered by Better Auth, Drizzle and PostgreSQL.
+A reusable Nuxt 4 starter with a client-rendered application, public authentication screens and server-side authentication powered by Better Auth, Drizzle and PostgreSQL. Sign in at `/sign-in` to access `/` and `/account`.
 
 Neon is the default PostgreSQL provider, but the database layer is structured so another PostgreSQL client can be used without changing the schema, migrations or authentication model.
 

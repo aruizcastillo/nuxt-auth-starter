@@ -2,10 +2,8 @@
 {
   "app": {
     "name": "Nuxt Auth Starter",
-    "title": "Nuxt Auth Starter",
-    "description": "A Nuxt starter with preconfigured authentication."
+    "title": "Nuxt Auth Starter"
   },
-  "home": { "greeting": "Hello Nuxt!" },
   "navigation": {
     "main": "Main navigation",
     "home": "Home",

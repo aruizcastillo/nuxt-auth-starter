@@ -1,38 +1,26 @@
 <script setup lang="ts">
-const { t } = useI18n()
+import { SidebarTrigger } from '@/components/ui/sidebar'
+
+defineProps<{ sidebar?: boolean }>()
 </script>
 
 <template>
-  <UiPageContainer size="wide">
-    <header
-      class="flex flex-row items-center gap-6"
-      :aria-label="t('navigation.main')"
+  <header
+    :class="sidebar ? 'flex h-16 shrink-0 items-center border-b px-4 md:px-6' : ''"
+  >
+    <SidebarTrigger v-if="sidebar">
+      {{ $t('navigation.toggleSidebar') }}
+    </SidebarTrigger>
+    <UiPageContainer
+      v-else
+      size="wide"
     >
-      <div class="flex w-full flex-row items-center justify-between gap-2">
-        <NuxtLink
-          class="font-bold text-inherit no-underline"
-          to="/"
-          :aria-label="t('app.name')"
-        >
-          <AppLogo
-            aria-hidden="true"
-            width="40px"
-            height="auto"
-          />
-        </NuxtLink>
-
-        <div class="flex items-center gap-1">
-          <UiButton
-            variant="ghost"
-            size="sm"
-            as-child
-          >
-            <NuxtLink to="/app/account">
-              {{ t('navigation.account') }}
-            </NuxtLink>
-          </UiButton>
-        </div>
-      </div>
-    </header>
-  </UiPageContainer>
+      <AppLogo
+        :aria-label="$t('app.name')"
+        role="img"
+        width="40px"
+        height="auto"
+      />
+    </UiPageContainer>
+  </header>
 </template>

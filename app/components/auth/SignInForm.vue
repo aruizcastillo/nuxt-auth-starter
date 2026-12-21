@@ -3,6 +3,7 @@ import { Field as VeeField, useForm } from 'vee-validate'
 import { z } from 'zod'
 import { maxPasswordLength, signInPasswordSchema } from '#shared/validation/auth'
 import { authClient } from '~/lib/auth-client'
+import { shouldShowFieldError } from '~/lib/form-validation'
 import { sessionStatus } from '~/lib/session-access'
 
 const emit = defineEmits<{ verificationRequired: [email: string] }>()
@@ -14,7 +15,7 @@ const session = useClientSession()
 const awaitingSession = ref(false)
 const { isCoolingDown, respectRetryAfter } = useAuthRetryAfter()
 
-const { handleSubmit, isSubmitting, resetForm } = useForm({
+const { handleSubmit, isSubmitting, submitCount, resetForm } = useForm({
   initialValues: { email: '', password: '' },
   validationSchema: z.object({
     email: z.email({ error: 'auth.errors.invalidEmail' }),
@@ -28,7 +29,7 @@ const statusMessage = computed(() => {
   return isSubmitting.value ? t('auth.signingIn') : ''
 })
 
-watch(() => sessionStatus(session?.value), (status) => {
+watch(() => sessionStatus(session.value), (status) => {
   if (!awaitingSession.value || status === 'pending' || status === 'authenticated') return
 
   awaitingSession.value = false
@@ -90,7 +91,7 @@ function onSubmit(event: SubmitEvent) {
         v-slot="{ componentField, errorMessage }"
         name="email"
       >
-        <UiField :data-invalid="!!errorMessage">
+        <UiField :data-invalid="shouldShowFieldError(submitCount, errorMessage)">
           <UiFieldLabel :for="`${id}-email`">
             {{ t('auth.email') }}
           </UiFieldLabel>
@@ -100,11 +101,11 @@ function onSubmit(event: SubmitEvent) {
             type="email"
             autocomplete="username"
             required
-            :aria-invalid="!!errorMessage"
-            :aria-describedby="errorMessage ? `${id}-email-error` : undefined"
+            :aria-invalid="shouldShowFieldError(submitCount, errorMessage)"
+            :aria-describedby="shouldShowFieldError(submitCount, errorMessage) ? `${id}-email-error` : undefined"
           />
           <UiFieldError
-            v-if="errorMessage"
+            v-if="shouldShowFieldError(submitCount, errorMessage)"
             :id="`${id}-email-error`"
           >
             {{ t(errorMessage) }}
@@ -116,7 +117,7 @@ function onSubmit(event: SubmitEvent) {
         v-slot="{ componentField, errorMessage }"
         name="password"
       >
-        <UiField :data-invalid="!!errorMessage">
+        <UiField :data-invalid="shouldShowFieldError(submitCount, errorMessage)">
           <UiFieldLabel :for="`${id}-password`">
             {{ t('auth.password') }}
           </UiFieldLabel>
@@ -126,11 +127,11 @@ function onSubmit(event: SubmitEvent) {
             type="password"
             autocomplete="current-password"
             required
-            :aria-invalid="!!errorMessage"
-            :aria-describedby="errorMessage ? `${id}-password-error` : undefined"
+            :aria-invalid="shouldShowFieldError(submitCount, errorMessage)"
+            :aria-describedby="shouldShowFieldError(submitCount, errorMessage) ? `${id}-password-error` : undefined"
           />
           <UiFieldError
-            v-if="errorMessage"
+            v-if="shouldShowFieldError(submitCount, errorMessage)"
             :id="`${id}-password-error`"
           >
             {{ t(errorMessage, { max: maxPasswordLength }) }}

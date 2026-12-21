@@ -2,6 +2,7 @@
 import { Field as VeeField, useForm } from 'vee-validate'
 import { maxDisplayNameLength, profileSchema } from '#shared/validation/profile'
 import { authClient } from '~/lib/auth-client'
+import { shouldShowFieldError } from '~/lib/form-validation'
 
 const props = defineProps<{
   name?: string
@@ -15,7 +16,7 @@ const formError = ref<string>()
 const saved = ref(false)
 const { isCoolingDown, respectRetryAfter } = useAuthRetryAfter()
 
-const { handleSubmit, isSubmitting, resetForm } = useForm({
+const { handleSubmit, isSubmitting, submitCount, resetForm } = useForm({
   initialValues: { name: props.name ?? '' },
   validationSchema: profileSchema,
 })
@@ -78,7 +79,7 @@ function onSubmit(event: SubmitEvent) {
         v-slot="{ componentField, errorMessage }"
         name="name"
       >
-        <UiField :data-invalid="!!errorMessage">
+        <UiField :data-invalid="shouldShowFieldError(submitCount, errorMessage)">
           <UiFieldLabel :for="`${id}-name`">
             {{ t('account.displayName') }}
           </UiFieldLabel>
@@ -88,11 +89,11 @@ function onSubmit(event: SubmitEvent) {
             autocomplete="name"
             required
             :readonly="!canSave || isSubmitting"
-            :aria-invalid="!!errorMessage"
-            :aria-describedby="errorMessage ? `${id}-name-error` : undefined"
+            :aria-invalid="shouldShowFieldError(submitCount, errorMessage)"
+            :aria-describedby="shouldShowFieldError(submitCount, errorMessage) ? `${id}-name-error` : undefined"
           />
           <UiFieldError
-            v-if="errorMessage"
+            v-if="shouldShowFieldError(submitCount, errorMessage)"
             :id="`${id}-name-error`"
           >
             {{ t(errorMessage, { max: maxDisplayNameLength }) }}

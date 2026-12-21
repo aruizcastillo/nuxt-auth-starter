@@ -4,6 +4,7 @@ import tailwindcss from '@tailwindcss/vite'
 export default defineNuxtConfig({
 
   modules: ['@nuxt/eslint', 'shadcn-nuxt', '@nuxtjs/i18n'],
+  ssr: false,
 
   devtools: {
     enabled: true,
@@ -29,13 +30,7 @@ export default defineNuxtConfig({
     emailFrom: '',
   },
   routeRules: {
-    '/**': { prerender: true },
-
-    '/api/**': { prerender: false },
-
-    '/app': { ssr: false, prerender: false },
-    '/app/**': { ssr: false, prerender: false },
-
+    '/**': { headers: { 'x-robots-tag': 'noindex' } },
     '/reset-password': {
       headers: {
         'cache-control': 'private, no-store',
@@ -47,13 +42,8 @@ export default defineNuxtConfig({
   compatibilityDate: '2025-07-15',
 
   nitro: {
-    prerender: {
-      crawlLinks: true,
-      routes: ['/verify-email', '/reset-password'],
-    },
-
     vercel: {
-    // Nitro 2.13.4's automatic version mapping stops at Node 22.
+      // Nitro 2.13.4's automatic version mapping stops at Node 22.
       functions: { runtime: 'nodejs24.x' },
     },
   },

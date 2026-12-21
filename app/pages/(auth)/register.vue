@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { safeRedirect } from '#shared/utils/safe-redirect'
 
-definePageMeta({ middleware: 'guest' })
+definePageMeta({ layout: 'auth', middleware: 'guest' })
 
 const route = useRoute()
 const router = useRouter()
@@ -39,7 +39,7 @@ async function onSuccess(email: string) {
         />
       </UiCardContent>
 
-      <UiCardFooter class="flex-wrap gap-x-4 gap-y-2">
+      <UiCardFooter>
         <UiButton
           variant="link"
           size="sm"
@@ -47,14 +47,6 @@ async function onSuccess(email: string) {
           as-child
         >
           <NuxtLink :to="signInLink">{{ $t('auth.signIn') }}</NuxtLink>
-        </UiButton>
-        <UiButton
-          variant="link"
-          size="sm"
-          class="px-0"
-          as-child
-        >
-          <NuxtLink to="/">{{ $t('navigation.home') }}</NuxtLink>
         </UiButton>
       </UiCardFooter>
     </UiCard>

@@ -12,16 +12,17 @@ export function hasSessionMiddleware(middleware: RouteMeta['middleware'], name: 
   return Array.isArray(middleware) ? middleware.includes(name) : middleware === name
 }
 
-export function sessionStatus(session: SessionSnapshot | undefined) {
-  if (!session || session.isPending || session.isRefetching) return 'pending'
+export function sessionStatus(session: SessionSnapshot) {
+  if (session.isPending || session.isRefetching) return 'pending'
   if (session.error) return session.error.status === 401 ? 'guest' : 'error'
   return session.data ? 'authenticated' : 'guest'
 }
 
 export function signInLocation(destination: string) {
-  return { path: '/sign-in', query: { redirect: safeRedirect(destination) } }
+  const redirect = safeRedirect(destination)
+  return redirect === '/' ? '/sign-in' : { path: '/sign-in', query: { redirect } }
 }
 
-export function guestDestination(session: SessionSnapshot | undefined, destination: unknown) {
+export function guestDestination(session: SessionSnapshot, destination: unknown) {
   if (sessionStatus(session) === 'authenticated') return safeRedirect(destination)
 }

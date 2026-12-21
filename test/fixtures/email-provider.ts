@@ -3,11 +3,12 @@ import { z } from 'zod'
 
 // Loaded only by the e2e Nitro configuration, never by the application.
 const messageSchema = z.object({ to: z.email(), from: z.string(), subject: z.string(), text: z.string() })
-const deliveries: (z.infer<typeof messageSchema> & { status: 'pending' | 'accepted' | 'failed' })[] = []
-const modes = new Map<string, 'accepted' | 'pending' | 'rate_limit'>()
+const modeSchema = z.enum(['accepted', 'pending', 'rate_limit', 'observe_commit'])
+const deliveries: (z.infer<typeof messageSchema> & { status: 'pending' | 'accepted' | 'failed', registrationCommitted?: boolean })[] = []
+const modes = new Map<string, z.infer<typeof modeSchema>>()
 const releases = new Map<string, (() => void)[]>()
 
-export function installEmailProviderFixture() {
+export function installEmailProviderFixture(isRegistrationCommitted: (email: string) => Promise<boolean>) {
   const original = globalThis.fetch
   globalThis.fetch = async (input, init) => {
     if (input !== 'https://api.resend.com/emails') return original(input, init)
@@ -16,6 +17,7 @@ export function installEmailProviderFixture() {
     const delivery: (typeof deliveries)[number] = { ...email, status: 'pending' }
     deliveries.push(delivery)
     const mode = modes.get(email.to) ?? 'accepted'
+    if (mode === 'observe_commit') delivery.registrationCommitted = await isRegistrationCommitted(email.to)
     if (mode === 'pending') {
       await new Promise<void>((resolve, reject) => {
         const signal = init?.signal
@@ -44,7 +46,7 @@ export function installEmailProviderFixture() {
 const commandSchema = z.object({
   action: z.enum(['read', 'configure', 'release']),
   to: z.email(),
-  mode: z.enum(['accepted', 'pending', 'rate_limit']).optional(),
+  mode: modeSchema.optional(),
 })
 
 export async function emailProviderControl(body: unknown) {

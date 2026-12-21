@@ -9,12 +9,15 @@ import { verifyPassword } from 'better-auth/crypto'
 import { createEmailVerificationToken } from 'better-auth/api'
 import { z } from 'zod'
 import { authFixtures, testDatabase } from '../helpers/auth'
+import { withAuthWriteFailure } from '../helpers/auth-transaction'
+import { createDatabase } from '../../server/database'
 import { account, session, user, verification } from '../../server/database/schema/auth'
 import { createAuth } from '../../server/auth/options'
 import { parseAuthConfig } from '../../server/auth/config'
 
 const target = testDatabase()
 const fixtures = authFixtures(target.db)
+const directDb = createDatabase(target.directUrl)
 const origin = 'https://auth.example.test'
 const secret = randomBytes(32).toString('base64')
 const sessionResponse = z.object({
@@ -32,11 +35,13 @@ await setup({
       plugins: [fileURLToPath(new URL('../fixtures/email-plugin.ts', import.meta.url))],
       handlers: [
         { route: '/__test/email', method: 'post', handler: fileURLToPath(new URL('../fixtures/email-control.ts', import.meta.url)).replaceAll('\\', '/') },
+        { route: '/__test/database/disconnect', method: 'post', handler: fileURLToPath(new URL('../fixtures/database-disconnect.ts', import.meta.url)).replaceAll('\\', '/') },
       ],
     },
   },
   env: {
     VERCEL_URL: 'preview.example.test',
+    NEON_BRANCH: 'test',
     NUXT_DATABASE_URL: target.databaseUrl,
     NUXT_BETTER_AUTH_SECRET: secret,
     NUXT_BETTER_AUTH_URL: origin,
@@ -45,7 +50,14 @@ await setup({
   },
 })
 
-afterAll(() => fixtures.cleanup())
+afterAll(async () => {
+  try {
+    await fixtures.close()
+  }
+  finally {
+    await directDb.$client.end()
+  }
+})
 
 async function post(path: string, body: unknown, cookie = '', headers: Record<string, string> = {}) {
   const request = () => fetch(`/api/auth/${path}`, {
@@ -94,7 +106,12 @@ async function expectAccountDenied(cookie: string, headers: Record<string, strin
   expect(await denied.json()).toMatchObject({ code: 'UNAUTHORIZED' })
 }
 
-const emailResponse = z.array(z.object({ text: z.string(), subject: z.string(), status: z.enum(['pending', 'accepted', 'failed']) }))
+const emailResponse = z.array(z.object({
+  text: z.string(),
+  subject: z.string(),
+  status: z.enum(['pending', 'accepted', 'failed']),
+  registrationCommitted: z.boolean().optional(),
+}))
 async function emailControl(to: string, action = 'read', mode?: string) {
   const response = await fetch('/__test/email', {
     method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ to, action, mode }),
@@ -133,6 +150,13 @@ describe('mounted Better Auth server', () => {
     expect(await (await fetch('/api/auth/ok')).json()).toEqual({ ok: true })
     await expectAccountDenied('', { 'x-user-id': 'forged', 'x-email-verified': 'true' })
   })
+
+  it('uses the same runtime pool for a session read after losing a database connection', async () => {
+    const credentials = fixtures.credentials()
+    const cookie = sessionCookie(await verifiedSignUp(credentials))
+    expect((await fetch('/__test/database/disconnect', { method: 'POST' })).status).toBe(500)
+    expect(sessionResponse.parse(await getSession(cookie)).user.email).toBe(credentials.email)
+  }, 90_000)
 
   it('persists credentials, verifies by link, signs in and revokes sessions on sign-out', async () => {
     const credentials = fixtures.credentials()
@@ -355,6 +379,27 @@ describe('mounted verification and recovery', () => {
     }
   }, 90_000)
 
+  it('dispatches verification after registration commits and suppresses it if commit fails', async () => {
+    const rejected = fixtures.credentials()
+    await withAuthWriteFailure(directDb, 'registration-commit', rejected.email, async () => {
+      const signup = await post('sign-up/email', rejected)
+      expect(signup.status).toBe(500)
+      noSessionCookie(signup)
+      expect(await target.db.select({ id: user.id }).from(user).where(eq(user.email, rejected.email))).toEqual([])
+      expect(await emailControl(rejected.email)).toEqual([])
+    })
+
+    await emailControl(rejected.email, 'configure', 'observe_commit')
+    const signup = await post('sign-up/email', rejected)
+    expect(signup.status).toBe(200)
+    noSessionCookie(signup)
+    await expect.poll(async () => (await emailControl(rejected.email))[0]).toMatchObject({
+      status: 'accepted',
+      registrationCommitted: true,
+    })
+    expect(await emailControl(rejected.email)).toHaveLength(1)
+  }, 90_000)
+
   it('rejects missing, tampered and expired verification tokens without creating sessions', async () => {
     const credentials = fixtures.credentials()
     expect((await post('sign-up/email', credentials)).status).toBe(200)
@@ -371,7 +416,7 @@ describe('mounted verification and recovery', () => {
     expect(rows[0]?.emailVerified).toBe(false)
   })
 
-  it('recovers by a single-use link and revokes every previous session of the target account', async () => {
+  it('rolls back a failed reset and then uses the same link to change the password and revoke sessions', async () => {
     const credentials = fixtures.credentials()
     const other = fixtures.credentials()
     const first = sessionCookie(await verifiedSignUp(credentials))
@@ -416,11 +461,28 @@ describe('mounted verification and recovery', () => {
       }
       expect(sessionResponse.parse(await getSession(first)).user.id).toBe(targetId)
 
+      let third: string | undefined
+      await withAuthWriteFailure(directDb, 'password-update', targetId, async () => {
+        const failed = await post('reset-password', body, otherCookie)
+        expect(failed.status).toBe(500)
+        noSessionCookie(failed)
+        for (const cookie of [first, second]) {
+          expect(sessionResponse.parse(await getSession(cookie)).user.id).toBe(targetId)
+        }
+        expect((await post('sign-in/email', { ...credentials, password: body.newPassword })).status).toBe(401)
+        third = sessionCookie(await post('sign-in/email', credentials))
+        const stillValid = await followLink(text)
+        expect(stillValid.status).toBe(302)
+        expect(new URL(stillValid.headers.get('location')!, origin).searchParams.get('token')).toBe(token)
+      })
+
       const changed = await post('reset-password', body, otherCookie)
       expect(changed.status).toBe(200)
       noSessionCookie(changed)
       expect(await getSession(first)).toBeNull()
       expect(await getSession(second)).toBeNull()
+      expect(third).toBeDefined()
+      expect(await getSession(third)).toBeNull()
       expect(sessionResponse.parse(await getSession(otherCookie)).user.email).toBe(other.email)
       expect((await post('reset-password', body)).status).toBe(400)
       expect((await post('sign-in/email', credentials)).status).toBe(401)

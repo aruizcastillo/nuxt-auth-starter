@@ -42,7 +42,12 @@ function signOut() {
     :mobile-close-label="$t('navigation.closeSidebar')"
   >
     <SidebarHeader :class="{ 'pr-12': isMobile }">
-      <div class="flex h-8 min-w-0 items-center gap-2 px-1">
+      <NuxtLink
+        to="/"
+        class="flex h-8 min-w-0 items-center gap-2 px-1"
+        :aria-label="$t('navigation.home')"
+        @click="setOpenMobile(false)"
+      >
         <AppLogo
           class="h-auto w-6 shrink-0"
           aria-hidden="true"
@@ -50,7 +55,7 @@ function signOut() {
         <span class="truncate text-sm font-semibold group-data-[collapsible=icon]:sr-only">
           {{ $t('app.name') }}
         </span>
-      </div>
+      </NuxtLink>
     </SidebarHeader>
 
     <SidebarContent>
@@ -61,11 +66,11 @@ function signOut() {
               <SidebarMenuItem>
                 <SidebarMenuButton
                   as-child
-                  :is-active="route.name === 'app-account'"
+                  :is-active="route.path === '/account'"
                   :tooltip="isMobile ? undefined : $t('navigation.account')"
                 >
                   <NuxtLink
-                    to="/app/account"
+                    to="/account"
                     :aria-label="$t('navigation.account')"
                     @click="setOpenMobile(false)"
                   >

@@ -1,15 +1,14 @@
 <script setup lang="ts">
 import { safeRedirect } from '#shared/utils/safe-redirect'
 
-definePageMeta({ middleware: 'guest' })
+definePageMeta({ layout: 'auth', middleware: 'guest' })
 
 const route = useRoute()
-const linkReady = useAuthLinkReady()
 const verificationEmail = useVerificationEmail()
 const destination = computed(() => safeRedirect(route.query.redirect))
 const verificationLink = computed(() => ({ path: '/verify-email', query: { redirect: destination.value } }))
 const verificationFailed = computed(() => {
-  const error = linkReady.value ? route.query.error : undefined
+  const error = route.query.error
   return error === 'INVALID_TOKEN' || error === 'TOKEN_EXPIRED' || error === 'USER_NOT_FOUND'
 })
 
@@ -60,7 +59,7 @@ async function onVerificationRequired(email: string) {
         </NuxtLink>
       </UiCardContent>
 
-      <UiCardFooter class="flex-wrap gap-x-4 gap-y-2">
+      <UiCardFooter>
         <UiButton
           variant="link"
           size="sm"
@@ -70,14 +69,6 @@ async function onVerificationRequired(email: string) {
           <NuxtLink :to="{ path: '/register', query: { redirect: destination } }">
             {{ $t('auth.register') }}
           </NuxtLink>
-        </UiButton>
-        <UiButton
-          variant="link"
-          size="sm"
-          class="px-0"
-          as-child
-        >
-          <NuxtLink to="/">{{ $t('navigation.home') }}</NuxtLink>
         </UiButton>
       </UiCardFooter>
     </UiCard>

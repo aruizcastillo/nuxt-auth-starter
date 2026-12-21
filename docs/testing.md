@@ -26,21 +26,21 @@ The same project exercises the user menu outside the sidebar, its localized acti
 
 Profile tests cover the Unicode name limit, localized field errors and focus, draft retention and duplicate submissions. They also cover a confirmed save followed by a failed session read, a read-only retry that updates both the form and menu, and disposal of drafts and late save responses on identity change. Both profile and sign-out tests exercise a return to the original identity within one Vue render cycle. Unit tests use the installed Better Auth observer with a simulated transport to confirm that network failures and HTTP 403 and 503 retain the previous user, while HTTP 401 and an anonymous response clear it.
 
-## Hybrid rendering checks
+## CSR rendering checks
 
-Run lint, typecheck and `pnpm test:run` for the [form and session tests](#authentication-and-account-form-coverage) and the mounted [HTTP tests](#http-coverage). Build the actual production artifact with `pnpm build --target node-server --dotenv .env.prerender-check` in a shell without private runtime variables. Keep `.env.prerender-check` absent so Nuxt skips local dotenv settings during this check.
+Run lint, typecheck and `pnpm test:run` for the [form and session tests](#authentication-and-account-form-coverage) and the mounted [HTTP tests](#http-coverage). Build the actual production artifact with `pnpm build --target node-server --dotenv .env.build-check` in a shell without private runtime variables. Keep `.env.build-check` absent so Nuxt skips local dotenv settings during this check.
 
 Start the compiled server on loopback with the [disposable database](#test-target-and-commands), a fresh auth secret and a matching HTTPS auth origin. Nitro accepts the temporary TLS certificate and key as PEM values in `NITRO_SSL_CERT` and `NITRO_SSL_KEY`. For local browser automation, a Node preload can install the existing [email fixture](../test/fixtures/email-provider.ts) before importing the built server and read captured links over private IPC. Use separate browser contexts and clean up the accounts created for the run.
 
 | Check | Expected result |
 | --- | --- |
-| Shared HTML and payloads | `/`, `/sign-in`, `/register`, `/verify-email`, `/forgot-password` and `/reset-password` each have one prerendered document in the default language. HTTP serves the same document to a guest and two authenticated users with different preferences, without visitor cookies in the response or private data in the body. |
-| Private entry and returns | `/app` and `/app/account` return generic CSR documents. Guests see pending access before being sent to sign-in. A successful sign-in preserves a safe query and fragment, and an unsafe destination falls back to `/app`. Both routes load and reload with an active session. |
-| Verification and recovery | Native links resolve after hydration. The reset page sends `Cache-Control: private, no-store` and `Referrer-Policy: no-referrer`, removes the token after a successful reset and offers another request when the link has been used. |
-| Locale and hydration | A supported cookie takes precedence over the browser language, with English as the fallback. An explicit choice survives SSG–CSR navigation in both directions and reload. The unprefixed URL, visible language and document `lang` agree, and the console stays free of hydration errors. |
+| Initial HTML | Request `/`, `/account` and all five authentication URLs as a guest and two independent users. Check for `X-Robots-Tag: noindex` and absence of identities, tokens and visitor preferences in HTML and payloads. |
+| Private entry and returns | `/` and `/account` return generic CSR documents. Guests see pending access before being sent to sign-in. A successful sign-in preserves a safe query and fragment, and an unsafe destination falls back to `/`. Both routes load and reload with an active session. |
+| Verification and recovery | Native links resolve on direct entry. The reset page sends `Cache-Control: private, no-store` and `Referrer-Policy: no-referrer`, removes the token after a successful reset and offers another request when the link has been used. |
+| Locale and storage | Open sign-in directly. A supported cookie takes precedence over the browser language, with English as fallback. Verify localized text, title and document language after navigation and reload. The desktop sidebar persists without a cookie. Mobile starts closed. |
 | Session isolation | Closing session A in one tab clears its view and draft in another. Back and reload keep private data unavailable. Signing in as B in the first context shows B’s data, and an independent B session remains active. The native API rejects writes by guests and by replayed expired or revoked sessions. |
 
-This matrix passed in Chromium on 2026-12-03 against the local production `node-server` build, with real Better Auth sessions on the disposable Neon branch and email intercepted by the fixture. The permanent browser suite and deployed cache checks belong to [Phase 11](roadmap/roadmap.md#phase-11) and [Phase 13](roadmap/roadmap.md#phase-13), respectively.
+The permanent browser suite and deployed cache checks belong to [Phase 11](roadmap/roadmap.md#phase-11) and [Phase 13](roadmap/roadmap.md#phase-13), respectively.
 
 For profile and sign-out changes, open Account on desktop and in the mobile sidebar. Save a display name on desktop and verify that the editor and user menu show the updated name. Leave a new draft in that tab and sign out from the mobile menu in the other tab. Return to the desktop tab and check that its draft and private content are gone. Reload the independent user's Account page to confirm their session remains active.
 
@@ -58,19 +58,19 @@ For form changes, use the same local build and browser procedure. Open each auth
 
 Credential tests cover server-side registration name validation, persisted name normalization, password bounds and whitespace, native credential hashing, generic duplicate registration, cookie attributes, expiry and sign-out. Successful credential sessions follow captured native verification links. The callback preserves the requested destination, including its query and fragment, and supplies an error code for an invalid link. Registration and verification create no session. Sign-in before verification returns 403.
 
-The Node lifecycle test blocks the transport, receives signup/resend HTTP acknowledgements with provider work still pending, then releases and observes acceptance. It compares anonymous resend acknowledgements for pending, verified and unknown addresses. Recovery covers the SSR response for a reset link, password lengths rejected without consuming a valid link and expired or used callbacks. Provider rejection and a real ten-second timeout preserve generic recovery responses and allow subsequent verification. Unit transport tests cover the other error classifications.
+The Node lifecycle test blocks the transport, receives signup/resend HTTP acknowledgements with provider work still pending, then releases and observes acceptance. It compares anonymous resend acknowledgements for pending, verified and unknown addresses. Recovery covers the initial CSR document for a reset link, password lengths rejected without consuming a valid link and expired or used callbacks. Provider rejection and a real ten-second timeout preserve generic recovery responses and allow subsequent verification. Unit transport tests cover the other error classifications.
 
 Transaction coverage uses disposable PostgreSQL triggers scoped to individual fixture accounts. A failed reset keeps the old password, prior sessions and the same valid link. The retry replaces the password and revokes the target user's sessions while preserving an unrelated session. A failed registration commit leaves no user or email dispatch. On success, the email interceptor reads the committed user and credential through an independent connection when dispatch begins. The suite also interrupts a connection used by the runtime pool and reads a real session on the next request.
 
 The mounted `/api/auth/get-session` and `/api/auth/update-user` tests cover guest denial, expired and revoked sessions, forged headers, the no-store session response and rejected writes. The profile test checks the normalized name in the session and database for two independent accounts, then replays the former cookie after signing one account out. The verification-policy regression uses a real unverified session created with a test-specific Better Auth configuration. A unit check covers lookup-error propagation in `requireSession(event)`.
 
-For focused HTTP validation of session changes, run `pnpm test:run --project e2e test/e2e/auth-server.test.ts` using the disposable target below. Use the [hybrid rendering checks](#hybrid-rendering-checks) for production artifacts and browser behavior.
+For focused HTTP validation of session changes, run `pnpm test:run --project e2e test/e2e/auth-server.test.ts` using the disposable target below. Use the [CSR rendering checks](#csr-rendering-checks) for production artifacts and browser behavior.
 
 The separate development fixture boots real Nuxt without either provider setting. It registers an account, checks that sign-in is blocked before verification, then completes verification and password reset through the native links printed to the server's terminal. The e2e project runs files sequentially because development startup regenerates root `.nuxt` types while the production fixture compiles against them. Run the suite in a checkout without an active Nuxt development server so the fixture can acquire the project lock.
 
 Native production rate limiting stays enabled. The POST helper honors its actual retry header once and fails if rejected again. Longer email-case deadlines allow that backoff; they do not relax assertions. Cold Windows builds retain the ten-minute setup allowance.
 
-Full HTTP tests do not establish serverless lifetime, real inbox receipt, browser hydration or complete accessibility. See [deployment acceptance](deployment.md#background-tasks).
+Full HTTP tests do not establish serverless lifetime, real inbox receipt, browser startup or complete accessibility. See [deployment acceptance](deployment.md#background-tasks).
 
 ## Test target and commands
 

@@ -2,8 +2,8 @@ import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
 import { enableAutoUnmount, flushPromises } from '@vue/test-utils'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { h, shallowRef } from 'vue'
-import ApplicationLayout from '~/layouts/application.vue'
-import AccountPage from '~/pages/app/account.vue'
+import ApplicationLayout from '~/layouts/default.vue'
+import AccountPage from '~/pages/(app)/account.vue'
 
 const { updateUser, refetch } = vi.hoisted(() => ({ updateUser: vi.fn(), refetch: vi.fn() }))
 vi.mock('~/lib/auth-client', async (importOriginal) => {

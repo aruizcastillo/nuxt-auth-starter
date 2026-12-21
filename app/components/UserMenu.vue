@@ -83,7 +83,7 @@ const initial = computed(() => Array.from((props.user.name.trim() || props.user.
           as-child
           @select="emit('accountSelect')"
         >
-          <NuxtLink to="/app/account">
+          <NuxtLink to="/account">
             <UserRound aria-hidden="true" />
             {{ $t('navigation.account') }}
           </NuxtLink>

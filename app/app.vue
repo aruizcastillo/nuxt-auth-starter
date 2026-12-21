@@ -3,12 +3,8 @@ import 'vue-sonner/style.css'
 
 const { locale, t } = useI18n()
 
-useSeoMeta({
-  title: () => t('app.title'),
-  description: () => t('app.description'),
-})
-
 useHead(() => ({
+  title: t('app.title'),
   htmlAttrs: {
     'lang': locale.value,
     'data-theme': 'light',

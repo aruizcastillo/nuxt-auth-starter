@@ -2,27 +2,20 @@
 import { safeRedirect } from '#shared/utils/safe-redirect'
 import { sessionStatus } from '~/lib/session-access'
 
+definePageMeta({ layout: 'auth' })
+
 const route = useRoute()
 const router = useRouter()
-const nuxtApp = useNuxtApp()
-const linkReady = useAuthLinkReady()
 const destination = computed(() => safeRedirect(route.query.redirect))
 const heading = useTemplateRef<HTMLHeadingElement>('heading')
 const completed = ref(false)
 const checkingSession = ref(false)
 const session = useClientSession()
-const signedIn = computed(() => !checkingSession.value && sessionStatus(session?.value) === 'authenticated')
-
-if (import.meta.server && route.query.token !== undefined) {
-  // Nuxt 4.6 serializes the request URL here. The client router can read the browser URL.
-  delete nuxtApp.payload.path
-}
+const signedIn = computed(() => !checkingSession.value && sessionStatus(session.value) === 'authenticated')
 
 useHead({ meta: [{ name: 'referrer', content: 'no-referrer' }] })
 
 const token = computed(() => {
-  if (!linkReady.value) return undefined
-
   const value = route.query.token
   if (route.query.error !== undefined || typeof value !== 'string' || !value || /[\s\p{Cc}]/u.test(value)) {
     return undefined
@@ -48,7 +41,7 @@ async function onSuccess() {
   heading.value?.focus()
 
   try {
-    await session?.value.refetch()
+    await session.value.refetch()
   }
   finally {
     checkingSession.value = false
@@ -77,7 +70,7 @@ async function onSuccess() {
           {{ $t('auth.resetPasswordDescription') }}
         </UiCardDescription>
         <UiCardDescription
-          v-else-if="linkReady"
+          v-else
           role="alert"
         >
           {{ $t('auth.errors.resetLink') }}
@@ -102,12 +95,12 @@ async function onSuccess() {
         >
           <NuxtLink
             v-if="completed"
-            :to="signedIn ? '/app/account' : { path: '/sign-in', query: { redirect: destination } }"
+            :to="signedIn ? '/account' : { path: '/sign-in', query: { redirect: destination } }"
           >
             {{ $t(signedIn ? 'auth.goToAccount' : 'auth.signIn') }}
           </NuxtLink>
           <NuxtLink
-            v-else-if="linkReady"
+            v-else
             :to="{ path: '/forgot-password', query: { redirect: destination } }"
           >
             {{ $t('auth.requestResetLink') }}

@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { safeRedirect } from '#shared/utils/safe-redirect'
 
+definePageMeta({ layout: 'auth' })
+
 const route = useRoute()
 const router = useRouter()
 const destination = computed(() => safeRedirect(route.query.redirect))

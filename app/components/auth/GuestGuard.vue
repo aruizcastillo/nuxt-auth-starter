@@ -2,24 +2,23 @@
 import { guestDestination, hasSessionMiddleware, sessionStatus } from '~/lib/session-access'
 
 const session = useClientSession()
-const ready = useAuthLinkReady()
 const nuxtApp = useNuxtApp()
 const router = useRouter()
 const route = useRoute()
-const status = computed(() => sessionStatus(session?.value))
+const status = computed(() => sessionStatus(session.value))
 
-watch([ready, status, () => route.fullPath], ([hydrated]) => {
-  if (!hydrated || router.currentRoute.value.fullPath !== route.fullPath) return
+watch([status, () => route.fullPath], () => {
+  if (router.currentRoute.value.fullPath !== route.fullPath) return
   if (!hasSessionMiddleware(route.meta.middleware, 'guest')) return
 
-  const destination = guestDestination(session?.value, route.query.redirect)
+  const destination = guestDestination(session.value, route.query.redirect)
   if (destination) return nuxtApp.runWithContext(() => navigateTo(destination, { replace: true }))
 }, { immediate: true })
 </script>
 
 <template>
   <div
-    v-if="ready && status === 'error'"
+    v-if="status === 'error'"
     class="space-y-2"
   >
     <p role="alert">
@@ -27,7 +26,7 @@ watch([ready, status, () => route.fullPath], ([hydrated]) => {
     </p>
     <UiButton
       type="button"
-      @click="session?.refetch()"
+      @click="session.refetch()"
     >
       {{ $t('common.retry') }}
     </UiButton>

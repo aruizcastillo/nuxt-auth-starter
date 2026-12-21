@@ -28,7 +28,7 @@ Profile tests cover the Unicode name limit, localized field errors and focus, dr
 
 ## Hybrid rendering checks
 
-Run lint, typecheck and `pnpm test:run` for the [form and session tests](#authentication-and-account-form-coverage) and the mounted [HTTP tests](#http-coverage). Build the actual production artifact with `pnpm build --preset node-server --dotenv .env.prerender-check` in a shell without private runtime variables. Keep `.env.prerender-check` absent so Nuxt skips local dotenv settings during this check.
+Run lint, typecheck and `pnpm test:run` for the [form and session tests](#authentication-and-account-form-coverage) and the mounted [HTTP tests](#http-coverage). Build the actual production artifact with `pnpm build --target node-server --dotenv .env.prerender-check` in a shell without private runtime variables. Keep `.env.prerender-check` absent so Nuxt skips local dotenv settings during this check.
 
 Start the compiled server on loopback with the [disposable database](#test-target-and-commands), a fresh auth secret and a matching HTTPS auth origin. Nitro accepts the temporary TLS certificate and key as PEM values in `NITRO_SSL_CERT` and `NITRO_SSL_KEY`. For local browser automation, a Node preload can install the existing [email fixture](../test/fixtures/email-provider.ts) before importing the built server and read captured links over private IPC. Use separate browser contexts and clean up the accounts created for the run.
 
@@ -58,7 +58,9 @@ For form changes, use the same local build and browser procedure. Open each auth
 
 Credential tests cover server-side registration name validation, persisted name normalization, password bounds and whitespace, native credential hashing, generic duplicate registration, cookie attributes, expiry and sign-out. Successful credential sessions follow captured native verification links. The callback preserves the requested destination, including its query and fragment, and supplies an error code for an invalid link. Registration and verification create no session. Sign-in before verification returns 403.
 
-The key Node lifecycle test blocks the transport, receives signup/resend HTTP acknowledgements with provider work still pending, then releases and observes acceptance. It compares anonymous resend acknowledgements for pending, verified and unknown addresses. Recovery covers the SSR response for a reset link, password lengths rejected without consuming a valid link, expired and used callbacks, revocation of earlier sessions for the affected account and preservation of an unrelated session. The previous password fails and the new password allows sign-in. Provider rejection and a real ten-second timeout preserve generic recovery responses and allow subsequent verification. Unit transport tests retain the other error classifications.
+The Node lifecycle test blocks the transport, receives signup/resend HTTP acknowledgements with provider work still pending, then releases and observes acceptance. It compares anonymous resend acknowledgements for pending, verified and unknown addresses. Recovery covers the SSR response for a reset link, password lengths rejected without consuming a valid link and expired or used callbacks. Provider rejection and a real ten-second timeout preserve generic recovery responses and allow subsequent verification. Unit transport tests cover the other error classifications.
+
+Transaction coverage uses disposable PostgreSQL triggers scoped to individual fixture accounts. A failed reset keeps the old password, prior sessions and the same valid link. The retry replaces the password and revokes the target user's sessions while preserving an unrelated session. A failed registration commit leaves no user or email dispatch. On success, the email interceptor reads the committed user and credential through an independent connection when dispatch begins. The suite also interrupts a connection used by the runtime pool and reads a real session on the next request.
 
 The mounted `/api/auth/get-session` and `/api/auth/update-user` tests cover guest denial, expired and revoked sessions, forged headers, the no-store session response and rejected writes. The profile test checks the normalized name in the session and database for two independent accounts, then replays the former cookie after signing one account out. The verification-policy regression uses a real unverified session created with a test-specific Better Auth configuration. A unit check covers lookup-error propagation in `requireSession(event)`.
 
@@ -74,7 +76,7 @@ Full HTTP tests do not establish serverless lifetime, real inbox receipt, browse
 
 The current integration test setup deliberately remains Neon-specific. Its branch allowlist and connection workflow validate the reference provider; they are not requirements of the application's PostgreSQL contract. A provider replacement must adapt this setup before running the suite. Provider-neutral integration coverage remains future work.
 
-`test/helpers/auth.ts` is the canonical allowlist for the branch label, exact pooled endpoint and database path. Provision a separate disposable target, verify its Neon identity, and deliberately update that allowlist if it is replaced. Environment configuration alone cannot authorize an arbitrary database. Never point the suite at development or production.
+`test/helpers/auth.ts` is the canonical allowlist for the branch label, exact pooled and direct endpoints and database path. Provision a separate disposable target, verify its Neon identity, and deliberately update that allowlist if it is replaced. The suites use the pooled URL for runtime and queries and the direct URL for transaction fixtures. Both connections verify TLS. Keep the tests pointed at the disposable target.
 
 The ignored `.env.test` is the single local test configuration file. The current Vitest configuration loads it through Nuxt Test Utils when preparing its Nuxt project. Existing process variables take precedence, so use a fresh shell without development or production database overrides. The test target guard still validates the effective values before database access.
 
@@ -104,7 +106,7 @@ pnpm test:run
 
 Close that shell when finished so later development commands do not inherit test settings. Missing/wrong test configuration fails explicitly; it does not skip integration checks. `pnpm test:run --project unit` runs the database-independent unit tests.
 
-The separate Node e2e project uses `@nuxt/test-utils/e2e` to build and start a real Nitro server. An ephemeral secret and HTTPS canonical origin exercise secure cookie attributes; local HTTP transports requests to the test server while explicitly replaying its issued cookie. Tests create unique accounts through the mounted Better Auth endpoints and clean only those accounts and their sessions/credentials. No tables are truncated. Verification is completed through captured links before credential session assertions.
+The separate Node e2e project uses `@nuxt/test-utils/e2e` to build and start a real Nitro server. An ephemeral secret and HTTPS canonical origin exercise secure cookie attributes. Tests create unique accounts through the mounted Better Auth endpoints, complete verification through captured links and replay issued cookies explicitly. Teardown removes fixture-owned triggers and records, and awaits closure of the test-owned pools.
 
 ## Migration validation
 

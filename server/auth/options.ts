@@ -15,7 +15,7 @@ export function createAuth(settings: ReturnType<typeof parseAuthConfig>, databas
     database: drizzleAdapter(database, {
       provider: 'pg',
       schema: authTables,
-      transaction: false,
+      transaction: true,
     }),
     baseURL: settings.betterAuthUrl,
     secret: settings.betterAuthSecret,

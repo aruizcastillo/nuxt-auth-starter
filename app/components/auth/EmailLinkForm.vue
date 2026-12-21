@@ -2,6 +2,7 @@
 import { Field as VeeField, useForm } from 'vee-validate'
 import { z } from 'zod'
 import { authClient } from '~/lib/auth-client'
+import { shouldShowFieldError } from '~/lib/form-validation'
 
 const props = defineProps<{
   purpose: 'verification' | 'recovery'
@@ -16,7 +17,7 @@ const confirmation = useTemplateRef<HTMLHeadingElement>('confirmation')
 const accepted = ref(false)
 const formError = ref<string>()
 const { isCoolingDown, respectRetryAfter } = useAuthRetryAfter()
-const { handleSubmit, isSubmitting } = useForm({
+const { handleSubmit, isSubmitting, submitCount } = useForm({
   initialValues: { email: props.initialEmail ?? '' },
   validationSchema: z.object({
     email: z.email({ error: 'auth.errors.invalidEmail' }),
@@ -88,7 +89,7 @@ function onSubmit(event: SubmitEvent) {
         v-slot="{ componentField, errorMessage }"
         name="email"
       >
-        <UiField :data-invalid="!!errorMessage">
+        <UiField :data-invalid="shouldShowFieldError(submitCount, errorMessage)">
           <UiFieldLabel :for="emailId">
             {{ t('auth.email') }}
           </UiFieldLabel>
@@ -98,11 +99,11 @@ function onSubmit(event: SubmitEvent) {
             type="email"
             autocomplete="email"
             required
-            :aria-invalid="!!errorMessage"
-            :aria-describedby="errorMessage ? `${emailId}-error` : undefined"
+            :aria-invalid="shouldShowFieldError(submitCount, errorMessage)"
+            :aria-describedby="shouldShowFieldError(submitCount, errorMessage) ? `${emailId}-error` : undefined"
           />
           <UiFieldError
-            v-if="errorMessage"
+            v-if="shouldShowFieldError(submitCount, errorMessage)"
             :id="`${emailId}-error`"
           >
             {{ t(errorMessage) }}

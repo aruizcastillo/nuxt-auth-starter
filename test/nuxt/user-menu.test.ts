@@ -71,6 +71,20 @@ it('keeps desktop navigation inside the private layout and remembers its state',
   }
 })
 
+it.each([
+  { path: '/', query: {} },
+  { path: '/?tab=overview#heading', query: { redirect: '/?tab=overview#heading' } },
+  { path: '/account', query: { redirect: '/account' } },
+])('redirects a guest from $path with only the required query', async ({ path, query }) => {
+  liveSession.value = observe(null)
+  const wrapper = await mountSuspended(App, { route: path })
+  const router = wrapper.vm.$router
+
+  await vi.waitFor(() => {
+    expect(router.currentRoute.value.fullPath).toBe(router.resolve({ path: '/sign-in', query }).fullPath)
+  })
+})
+
 it.each(['/sign-in', '/register'])('omits private navigation on %s', async (route) => {
   liveSession.value = observe(null)
   const wrapper = await mountSuspended(App, { route })

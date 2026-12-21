@@ -51,12 +51,18 @@ async function onVerificationRequired(email: string) {
           </NuxtLink>
         </div>
         <AuthSignInForm @verification-required="onVerificationRequired" />
-        <NuxtLink
-          :to="{ path: '/forgot-password', query: { redirect: destination } }"
-          class="self-start text-sm underline underline-offset-4"
+        <UiButton
+          variant="link"
+          size="sm"
+          class="px-0"
+          as-child
         >
-          {{ $t('auth.forgotPassword') }}
-        </NuxtLink>
+          <NuxtLink
+            :to="{ path: '/forgot-password', query: { redirect: destination } }"
+          >
+            {{ $t('auth.forgotPassword') }}
+          </NuxtLink>
+        </UiButton>
       </UiCardContent>
 
       <UiCardFooter>

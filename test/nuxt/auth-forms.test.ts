@@ -57,15 +57,26 @@ describe('credential forms', () => {
 
   it('associates validation errors, focuses the first invalid field and blocks submission', async () => {
     const wrapper = await mountSuspended(SignInForm, { attachTo: document.body })
-    await wrapper.get('form').trigger('submit')
-
     const email = wrapper.get<HTMLInputElement>('input[name="email"]')
+    email.element.focus()
+    await email.setValue('person')
+    email.element.blur()
+    await email.trigger('blur')
+    expect(email.attributes('aria-invalid')).toBe('false')
+    expect(email.attributes('aria-describedby')).toBeUndefined()
+    expect(wrapper.find('[data-slot="field-error"]').exists()).toBe(false)
+
+    await wrapper.get('form').trigger('submit')
     await vi.waitFor(() => {
       expect(email.attributes('aria-invalid')).toBe('true')
       expect(document.activeElement).toBe(email.element)
     })
     expect(wrapper.get(`#${email.attributes('aria-describedby')}`).text()).toBe('Enter a valid email address.')
     expect(signIn).not.toHaveBeenCalled()
+
+    await email.setValue('person@example.test')
+    await vi.waitFor(() => expect(email.attributes('aria-invalid')).toBe('false'))
+    expect(email.attributes('aria-describedby')).toBeUndefined()
   })
 
   it('blocks duplicate sign-in through session confirmation and offers a retry if the read fails', async () => {

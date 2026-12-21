@@ -19,7 +19,8 @@ export function sessionStatus(session: SessionSnapshot) {
 }
 
 export function signInLocation(destination: string) {
-  return { path: '/sign-in', query: { redirect: safeRedirect(destination) } }
+  const redirect = safeRedirect(destination)
+  return redirect === '/' ? '/sign-in' : { path: '/sign-in', query: { redirect } }
 }
 
 export function guestDestination(session: SessionSnapshot, destination: unknown) {

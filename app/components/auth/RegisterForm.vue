@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { maxPasswordLength, minPasswordLength, newPasswordSchema } from '#shared/validation/auth'
 import { displayNameSchema, maxDisplayNameLength } from '#shared/validation/profile'
 import { authClient } from '~/lib/auth-client'
+import { shouldShowFieldError } from '~/lib/form-validation'
 
 const props = defineProps<{ callbackURL: string }>()
 const emit = defineEmits<{ success: [email: string] }>()
@@ -14,7 +15,7 @@ const formError = ref<string>()
 const passwordBounds = { min: minPasswordLength, max: maxPasswordLength }
 const { isCoolingDown, respectRetryAfter } = useAuthRetryAfter()
 
-const { handleSubmit, isSubmitting, resetForm } = useForm({
+const { handleSubmit, isSubmitting, submitCount, resetForm } = useForm({
   initialValues: { name: '', email: '', password: '' },
   validationSchema: z.object({
     name: displayNameSchema,
@@ -69,7 +70,7 @@ function onSubmit(event: SubmitEvent) {
         v-slot="{ componentField, errorMessage }"
         name="name"
       >
-        <UiField :data-invalid="!!errorMessage">
+        <UiField :data-invalid="shouldShowFieldError(submitCount, errorMessage)">
           <UiFieldLabel :for="`${id}-name`">
             {{ t('auth.name') }}
           </UiFieldLabel>
@@ -78,11 +79,11 @@ function onSubmit(event: SubmitEvent) {
             :id="`${id}-name`"
             autocomplete="name"
             required
-            :aria-invalid="!!errorMessage"
-            :aria-describedby="errorMessage ? `${id}-name-error` : undefined"
+            :aria-invalid="shouldShowFieldError(submitCount, errorMessage)"
+            :aria-describedby="shouldShowFieldError(submitCount, errorMessage) ? `${id}-name-error` : undefined"
           />
           <UiFieldError
-            v-if="errorMessage"
+            v-if="shouldShowFieldError(submitCount, errorMessage)"
             :id="`${id}-name-error`"
           >
             {{ t(errorMessage, { max: maxDisplayNameLength }) }}
@@ -94,7 +95,7 @@ function onSubmit(event: SubmitEvent) {
         v-slot="{ componentField, errorMessage }"
         name="email"
       >
-        <UiField :data-invalid="!!errorMessage">
+        <UiField :data-invalid="shouldShowFieldError(submitCount, errorMessage)">
           <UiFieldLabel :for="`${id}-email`">
             {{ t('auth.email') }}
           </UiFieldLabel>
@@ -104,11 +105,11 @@ function onSubmit(event: SubmitEvent) {
             type="email"
             autocomplete="username"
             required
-            :aria-invalid="!!errorMessage"
-            :aria-describedby="errorMessage ? `${id}-email-error` : undefined"
+            :aria-invalid="shouldShowFieldError(submitCount, errorMessage)"
+            :aria-describedby="shouldShowFieldError(submitCount, errorMessage) ? `${id}-email-error` : undefined"
           />
           <UiFieldError
-            v-if="errorMessage"
+            v-if="shouldShowFieldError(submitCount, errorMessage)"
             :id="`${id}-email-error`"
           >
             {{ t(errorMessage) }}
@@ -120,7 +121,7 @@ function onSubmit(event: SubmitEvent) {
         v-slot="{ componentField, errorMessage }"
         name="password"
       >
-        <UiField :data-invalid="!!errorMessage">
+        <UiField :data-invalid="shouldShowFieldError(submitCount, errorMessage)">
           <UiFieldLabel :for="`${id}-password`">
             {{ t('auth.password') }}
           </UiFieldLabel>
@@ -130,11 +131,11 @@ function onSubmit(event: SubmitEvent) {
             type="password"
             autocomplete="new-password"
             required
-            :aria-invalid="!!errorMessage"
-            :aria-describedby="errorMessage ? `${id}-password-error` : `${id}-password-description`"
+            :aria-invalid="shouldShowFieldError(submitCount, errorMessage)"
+            :aria-describedby="shouldShowFieldError(submitCount, errorMessage) ? `${id}-password-error` : `${id}-password-description`"
           />
           <UiFieldError
-            v-if="errorMessage"
+            v-if="shouldShowFieldError(submitCount, errorMessage)"
             :id="`${id}-password-error`"
           >
             {{ t(errorMessage, passwordBounds) }}
